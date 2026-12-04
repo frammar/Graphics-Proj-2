@@ -177,13 +177,10 @@
     <ClInclude Include="ui.h" />
   </ItemGroup>
   <ItemGroup>
-    <None Include="model.frag" />
-    <None Include="model.vert" />
     <None Include="shaders\lighting.frag" />
     <None Include="shaders\lighting.vert" />
     <None Include="shaders\ui.frag" />
     <None Include="shaders\ui.vert" />
-    <None Include="vcpkg.json" />
   </ItemGroup>
   <ItemGroup>
     <Library Include="lib\assimp-vc143-mt.lib" />

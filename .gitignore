@@ -10,10 +10,8 @@ Win32/
 *.VC.db
 *.pdb
 *.ilk
-*.obj
 *.tlog
 *.log
-# vcpkg build cache
-vcpkg_installed/
+# compiler .obj files live in x64/ (ignored above); model .obj files must stay tracked
 # keep the assimp runtime dll in lib/
 !lib/*.dll

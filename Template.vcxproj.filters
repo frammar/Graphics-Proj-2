@@ -27,16 +27,16 @@
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="shader.h">
-      <Filter>Source Files</Filter>
+      <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="camera.h">
-      <Filter>Source Files</Filter>
+      <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="mesh.h">
-      <Filter>Source Files</Filter>
+      <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="model.h">
-      <Filter>Source Files</Filter>
+      <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="stb_image.h">
       <Filter>Header Files</Filter>
@@ -64,15 +64,6 @@
     </ClInclude>
   </ItemGroup>
   <ItemGroup>
-    <None Include="vcpkg.json">
-      <Filter>Source Files</Filter>
-    </None>
-    <None Include="model.frag">
-      <Filter>Source Files</Filter>
-    </None>
-    <None Include="model.vert">
-      <Filter>Source Files</Filter>
-    </None>
     <None Include="shaders\lighting.vert">
       <Filter>Resource Files\Shaders</Filter>
     </None>
@@ -85,12 +76,9 @@
     <None Include="shaders\ui.frag">
       <Filter>Resource Files\Shaders</Filter>
     </None>
-    <None Include="lib\assimp-vc143-mt.exp" />
-    <None Include="lib\unit.exp" />
   </ItemGroup>
   <ItemGroup>
     <Library Include="lib\assimp-vc143-mt.lib" />
     <Library Include="lib\glfw3.lib" />
-    <Library Include="lib\unit.lib" />
   </ItemGroup>
 </Project>
