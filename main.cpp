@@ -9,6 +9,13 @@
 #include "camera.h"
 #include "shader.h"
 #include "model.h"
+#include "player.h"
+#include "interactable.h"
+#include "scene.h"
+#include "scene_lobby.h"
+#include "scene_surgery.h"
+#include "horror.h"
+#include "ui.h"
 
 Camera camera(glm::vec3(0.0f, 0.0f, 3.0f));
 bool isMousePressed = false;
@@ -29,7 +36,8 @@ void processInput(GLFWwindow* window)
     if (glfwGetKey(window, GLFW_KEY_A) == GLFW_PRESS) camera.ProcessKeyboard(LEFT, deltaTime);
     if (glfwGetKey(window, GLFW_KEY_D) == GLFW_PRESS) camera.ProcessKeyboard(RIGHT, deltaTime);
     if (glfwGetKey(window, GLFW_KEY_Q) == GLFW_PRESS) camera.ProcessKeyboard(UP, deltaTime);
-    if (glfwGetKey(window, GLFW_KEY_E) == GLFW_PRESS) camera.ProcessKeyboard(DOWN, deltaTime);
+    // E is kept free for "interact"; C moves down instead
+    if (glfwGetKey(window, GLFW_KEY_C) == GLFW_PRESS) camera.ProcessKeyboard(DOWN, deltaTime);
 }
 
 void mouseButtonCallback(GLFWwindow* window, int button, int action, int mods)
@@ -90,7 +98,7 @@ int main() {
     glfwSwapInterval(1);
 
     //Added to shader classes how a model should look
-    Shader ourShader("model.vert", "model.frag");
+    Shader ourShader("shaders/lighting.vert", "shaders/lighting.frag");
     //you can load any model type, just ensure you set it up as a model
     Model ourModel("models/backpack/backpack.obj"); // swap for your own model's path
 
