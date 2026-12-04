@@ -1,0 +1,19 @@
+# Visual Studio cache and build output
+.vs/
+x64/
+Debug/
+Release/
+Win32/
+*.user
+*.suo
+*.ipch
+*.VC.db
+*.pdb
+*.ilk
+*.obj
+*.tlog
+*.log
+# vcpkg build cache
+vcpkg_installed/
+# keep the assimp runtime dll in lib/
+!lib/*.dll
