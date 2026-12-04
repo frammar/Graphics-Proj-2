@@ -13,5 +13,4 @@ The Assimp DLL is copied next to the exe automatically after each build.
 - `models/`: 3D models (`.obj`/`.fbx`) with their textures
 - `reference/lab4`, `reference/lab5`: lab code (camera, LearnOpenGL lighting chapters) kept for reference only, not compiled
 
-## Deadline
-Saturday, December 12, 2026 @ 11:59 PM
+
