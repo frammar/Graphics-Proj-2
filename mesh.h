@@ -43,12 +43,13 @@ public:
 
     // Binds this mesh's textures to texture units, then draws it.
     // Shader uniforms are named "material.texture_diffuse1", "material.texture_diffuse2",
-    // "material.texture_specular1", etc. — your fragment shader must declare matching
+    // "material.texture_specular1", etc. ï¿½ your fragment shader must declare matching
     // sampler2D uniforms (see model.frag).
     void Draw(Shader& shader)
     {
         unsigned int diffuseNr = 1;
         unsigned int specularNr = 1;
+        unsigned int emissiveNr = 1;
 
         for (unsigned int i = 0; i < textures.size(); i++)
         {
@@ -60,10 +61,13 @@ public:
                 number = std::to_string(diffuseNr++);
             else if (name == "texture_specular")
                 number = std::to_string(specularNr++);
+            else if (name == "texture_emissive")
+                number = std::to_string(emissiveNr++);
 
             shader.setInt(("material." + name + number), i);
             glBindTexture(GL_TEXTURE_2D, textures[i].id);
         }
+        shader.setInt("hasEmissive", emissiveNr > 1);
         glActiveTexture(GL_TEXTURE0); // reset to a sane default for whatever draws next
 
         glBindVertexArray(VAO);
