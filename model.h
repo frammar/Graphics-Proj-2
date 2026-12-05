@@ -9,7 +9,7 @@
 #include <assimp/postprocess.h>
 
 // stb_image.h is a single-header image loader. It must have its
-// implementation compiled exactly ONCE in the whole project — this file is
+// implementation compiled exactly ONCE in the whole project ï¿½ this file is
 // where that happens via STB_IMAGE_IMPLEMENTATION. If you #include
 // <stb_image.h> anywhere else, do NOT define STB_IMAGE_IMPLEMENTATION again,
 // or you'll get "LNK2005: already defined" linker errors.
@@ -123,6 +123,8 @@ private:
             textures.insert(textures.end(), diffuseMaps.begin(), diffuseMaps.end());
             auto specularMaps = loadMaterialTextures(material, aiTextureType_SPECULAR, "texture_specular");
             textures.insert(textures.end(), specularMaps.begin(), specularMaps.end());
+            auto emissiveMaps = loadMaterialTextures(material, aiTextureType_EMISSIVE, "texture_emissive");
+            textures.insert(textures.end(), emissiveMaps.begin(), emissiveMaps.end());
         }
 
         return Mesh(vertices, indices, textures);

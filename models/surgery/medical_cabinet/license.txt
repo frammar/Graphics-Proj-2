@@ -1,0 +1,11 @@
+Model Information:
+* title:	Hospital medical bedside cabinet
+* source:	https://sketchfab.com/3d-models/hospital-medical-bedside-cabinet-4039f6e614c2452ca4f3d2c5bf31eb5d
+* author:	Chenchanchong (https://sketchfab.com/Chenchanchong)
+
+Model License:
+* license type:	CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+* requirements:	Author must be credited. Commercial use is allowed.
+
+If you use this 3D model in your project be sure to copy paste this credit wherever you share it:
+This work is based on "Hospital medical bedside cabinet" (https://sketchfab.com/3d-models/hospital-medical-bedside-cabinet-4039f6e614c2452ca4f3d2c5bf31eb5d) by Chenchanchong (https://sketchfab.com/Chenchanchong) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
