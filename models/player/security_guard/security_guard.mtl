@@ -1,0 +1,77 @@
+# Blender 4.2.3 LTS MTL File: 'None'
+# www.blender.org
+
+newmtl Base_M_D
+Ns 250.000000
+Ka 1.000000 1.000000 1.000000
+Ks 0.500000 0.500000 0.500000
+Ke 0.000000 0.000000 0.000000
+Ni 1.500000
+d 1.000000
+illum 2
+map_Kd Base_M_D_baseColor.png
+map_Bump -bm 1.000000 Base_M_D_normal.png
+
+newmtl base_mouth
+Ns 0.000000
+Ka 1.000000 1.000000 1.000000
+Kd 1.000000 1.000000 1.000000
+Ks 0.500000 0.500000 0.500000
+Ke 0.000000 0.000000 0.000000
+Ni 1.500000
+d 1.000000
+illum 3
+map_Kd base_mouth_grime.png
+
+newmtl eyeball_l
+Ns 250.000000
+Ka 1.000000 1.000000 1.000000
+Ks 0.500000 0.500000 0.500000
+Ke 0.000000 0.000000 0.000000
+Ni 1.500000
+d 1.000000
+illum 2
+map_Kd eyeball_l_baseColor.png
+
+newmtl eyeball_r
+Ns 250.000000
+Ka 1.000000 1.000000 1.000000
+Ks 0.500000 0.500000 0.500000
+Ke 0.000000 0.000000 0.000000
+Ni 1.500000
+d 1.000000
+illum 2
+map_Kd eyeball_l_baseColor.png
+
+newmtl guard_accessories_d
+Ns 886.245605
+Ka 1.000000 1.000000 1.000000
+Ks 0.500000 0.500000 0.500000
+Ni 1.500000
+d 1.000000
+illum 2
+map_Kd guard_accessories_d_baseColor.png
+map_Ke guard_accessories_d_baseColor.png
+map_Bump -bm 1.000000 guard_accessories_d_normal.png
+
+newmtl guard_body_d
+Ns 946.060059
+Ka 1.000000 1.000000 1.000000
+Ks 0.500000 0.500000 0.500000
+Ke 0.000000 0.000000 0.000000
+Ni 1.500000
+d 1.000000
+illum 2
+map_Kd guard_body_d_baseColor.png
+map_Bump -bm 1.000000 guard_body_d_normal.png
+
+newmtl guard_vest_d
+Ns 250.000000
+Ka 1.000000 1.000000 1.000000
+Ks 0.500000 0.500000 0.500000
+Ke 0.000000 0.000000 0.000000
+Ni 1.500000
+d 1.000000
+illum 2
+map_Kd guard_vest_d_baseColor.png
+map_Bump -bm 1.000000 guard_vest_d_normal.png
