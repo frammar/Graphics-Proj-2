@@ -17,53 +17,63 @@
 #include "horror.h"
 #include "ui.h"
 
-Camera camera(glm::vec3(0.0f, 0.0f, 3.0f));
-bool isMousePressed = false;
+const int scrW = 1280, SCR_HEIGHT = 720;
 
-//time calculation
-float deltaTime = 0.0f, lastFrame = 0.0f;
-float lastX = 400.0f, lastY = 300.0f;
+float deltaTime = 0.0f, last_frame = 0.0f;
 
+Scene scenes[2];
+int curScene = 1;
 
-//Camera movement
+Player player;
+
 void processInput(GLFWwindow* window)
 {
     if (glfwGetKey(window, GLFW_KEY_ESCAPE) == GLFW_PRESS)
         glfwSetWindowShouldClose(window, true);
 
-    if (glfwGetKey(window, GLFW_KEY_W) == GLFW_PRESS) camera.ProcessKeyboard(FORWARD, deltaTime);
-    if (glfwGetKey(window, GLFW_KEY_S) == GLFW_PRESS) camera.ProcessKeyboard(BACKWARD, deltaTime);
-    if (glfwGetKey(window, GLFW_KEY_A) == GLFW_PRESS) camera.ProcessKeyboard(LEFT, deltaTime);
-    if (glfwGetKey(window, GLFW_KEY_D) == GLFW_PRESS) camera.ProcessKeyboard(RIGHT, deltaTime);
-    if (glfwGetKey(window, GLFW_KEY_Q) == GLFW_PRESS) camera.ProcessKeyboard(UP, deltaTime);
-    // E is kept free for "interact"; C moves down instead
-    if (glfwGetKey(window, GLFW_KEY_C) == GLFW_PRESS) camera.ProcessKeyboard(DOWN, deltaTime);
-}
+    int f = 0, s = 0;
+    if (glfwGetKey(window, GLFW_KEY_W) == GLFW_PRESS) f += 1;
+    if (glfwGetKey(window, GLFW_KEY_S) == GLFW_PRESS) f -= 1;
+    if (glfwGetKey(window, GLFW_KEY_D) == GLFW_PRESS) s += 1;
+    if (glfwGetKey(window, GLFW_KEY_A) == GLFW_PRESS) s -= 1;
+    move_player(player, f, s, deltaTime);
+    keepInside(player, scenes[curScene]);
 
-void mouseButtonCallback(GLFWwindow* window, int button, int action, int mods)
-{
-    if (button != GLFW_MOUSE_BUTTON_LEFT) return;
-    if (action == GLFW_PRESS) isMousePressed = true;
-    else if (action == GLFW_RELEASE) isMousePressed = false;
-}
-
-void cursorPosCallback(GLFWwindow* window, double xpos, double ypos)
-{
-    float x = (float)xpos, y = (float)ypos;
-    if (isMousePressed)
-        camera.ProcessMouseMovement(x - lastX, lastY - y);
-    lastX = x;
-    lastY = y;
-}
-
-void scrollCallback(GLFWwindow* window, double xoffset, double yoffset)
-{
-    camera.ProcessMouseScroll((float)yoffset);
+    int turnYaw = 0, turn_pitch = 0;
+    if (glfwGetKey(window, GLFW_KEY_RIGHT) == GLFW_PRESS) turnYaw += 1;
+    if (glfwGetKey(window, GLFW_KEY_LEFT) == GLFW_PRESS) turnYaw -= 1;
+    if (glfwGetKey(window, GLFW_KEY_UP) == GLFW_PRESS) turn_pitch += 1;
+    if (glfwGetKey(window, GLFW_KEY_DOWN) == GLFW_PRESS) turn_pitch -= 1;
+    TurnPlayer(player, turnYaw, turn_pitch, deltaTime);
 }
 
 void framebufferSizeCallback(GLFWwindow* window, int width, int height)
 {
     glViewport(0, 0, width, height);
+}
+
+glm::mat4 makeModelMat(const SceneObject& obj)
+{
+    glm::mat4 m = glm::mat4(1.0f);
+    m = glm::translate(m, obj.position);
+    m = glm::rotate(m, glm::radians(obj.rotation.x), glm::vec3(1.0f, 0.0f, 0.0f));
+    m = glm::rotate(m, glm::radians(obj.rotation.y), glm::vec3(0.0f, 1.0f, 0.0f));
+    m = glm::rotate(m, glm::radians(obj.rotation.z), glm::vec3(0.0f, 0.0f, 1.0f));
+    m = glm::scale(m, obj.scale);
+    return m;
+}
+
+void draw_scene(Scene& sc, Shader& shader)
+{
+    for (int i = 0; i < (int)sc.objects.size(); i++)
+    {
+        SceneObject& o = sc.objects[i];
+        if (o.model == nullptr)
+            continue;
+
+        shader.setMat4("model", makeModelMat(o));
+        o.model->Draw(shader);
+    }
 }
 
 int main() {
@@ -73,17 +83,13 @@ int main() {
     glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 3);
     glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_CORE_PROFILE);
 
-    const int screenW = 800, screenH = 600;
-    GLFWwindow* window = glfwCreateWindow(screenW, screenH, "Model Loading", nullptr, nullptr);
+    GLFWwindow* window = glfwCreateWindow(scrW, SCR_HEIGHT, "Abandoned Hospital", nullptr, nullptr);
     if (!window) {
         std::cerr << "Failed to create window\n";
         glfwTerminate();
         return -1;
     }
     glfwMakeContextCurrent(window);
-    glfwSetMouseButtonCallback(window, mouseButtonCallback);
-    glfwSetCursorPosCallback(window, cursorPosCallback);
-    glfwSetScrollCallback(window, scrollCallback);
     glfwSetFramebufferSizeCallback(window, framebufferSizeCallback);
 
     if (!gladLoadGLLoader((GLADloadproc)glfwGetProcAddress)) {
@@ -91,44 +97,45 @@ int main() {
         return -1;
     }
 
-    int fbW, fbH;
-    glfwGetFramebufferSize(window, &fbW, &fbH);
-    glViewport(0, 0, fbW, fbH);
+    int fbW, fb_h;
+    glfwGetFramebufferSize(window, &fbW, &fb_h);
+    glViewport(0, 0, fbW, fb_h);
     glEnable(GL_DEPTH_TEST);
     glfwSwapInterval(1);
 
-    //Added to shader classes how a model should look
     Shader ourShader("shaders/lighting.vert", "shaders/lighting.frag");
-    //you can load any model type, just ensure you set it up as a model
-    Model ourModel("models/backpack/backpack.obj"); // swap for your own model's path
+
+    buildLobby(scenes[0]);
+    buildSurgery(scenes[1]);
+
+    player.model = new Model("models/player/security_guard/security_guard.obj");
+    player.position = scenes[curScene].playerStart;
 
     while (!glfwWindowShouldClose(window)) {
-        float currentFrame = (float)glfwGetTime();
-        deltaTime = currentFrame - lastFrame;
-        lastFrame = currentFrame;
+        float now = (float)glfwGetTime();
+        deltaTime = now - last_frame;
+        last_frame = now;
 
         processInput(window);
 
-        glClearColor(0.1f, 0.1f, 0.15f, 1.0f);
+        glClearColor(0.02f, 0.02f, 0.03f, 1.0f);
         glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 
         ourShader.use();
 
-        glfwGetFramebufferSize(window, &fbW, &fbH);
-        float aspect = (fbH > 0) ? (float)fbW / (float)fbH : 1.0f;
-        glm::mat4 projection = glm::perspective(glm::radians(camera.Zoom), aspect, 0.1f, 100.0f);
-        glm::mat4 view = camera.GetViewMatrix();
-        ourShader.setMat4("projection", projection);
+        glfwGetFramebufferSize(window, &fbW, &fb_h);
+        float aspect = (fb_h > 0) ? (float)fbW / (float)fb_h : 1.0f;
+        glm::mat4 Projection = glm::perspective(glm::radians(45.0f), aspect, 0.1f, 100.0f);
+
+        glm::vec3 eye = eye_pos(player);
+        glm::mat4 view = glm::lookAt(eye, eye + LookDir(player), glm::vec3(0.0f, 1.0f, 0.0f));
+
+        ourShader.setMat4("projection", Projection);
         ourShader.setMat4("view", view);
 
-        //to move the model weee
-        glm::mat4 model = glm::mat4(1.0f);
-        model = glm::translate(model, glm::vec3(0.0f, 0.0f, 0.0f));
-        model = glm::scale(model, glm::vec3(1.0f));
-        ourShader.setMat4("model", model);
-
-        //drawing the model
-        ourModel.Draw(ourShader);
+        draw_scene(scenes[curScene], ourShader);
+        if (player.thirdPerson)
+            drawPlayer(player, ourShader);
 
         glfwSwapBuffers(window);
         glfwPollEvents();
