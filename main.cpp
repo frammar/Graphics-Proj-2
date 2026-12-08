@@ -15,6 +15,7 @@
 #include "scene_lobby.h"
 #include "scene_surgery.h"
 #include "horror.h"
+#include "lights.h"
 #include "interaction.h"
 #include "ui.h"
 
@@ -203,6 +204,11 @@ int main() {
 
         ourShader.setMat4("projection", Projection);
         ourShader.setMat4("view", view);
+
+        // the camera's position is the last column of the inverse view matrix
+        // (works in first person, third person and during interactions)
+        glm::vec3 camPos = glm::vec3(glm::inverse(view)[3]);
+        setLights(ourShader, sc, camPos);
 
         draw_scene(scenes[curScene], ourShader);
         // the player model is hidden while an interaction has the camera, so it never blocks the object
