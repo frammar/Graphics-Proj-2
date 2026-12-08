@@ -40,6 +40,11 @@ struct Interactable
     bool isPickup = false;        // a pickup (e.g. a key) rises and spins, then disappears for good instead of resetting
     int givesKey = -1;           // key number the player picks up when this finishes (-1 = none)
 
+    // flash: an extra object (index in Scene::objects, normally hidden) shown on each peak of the animation,
+    // with the event light glowing flashColor in front of it (e.g. the heart monitor's red flatline)
+    int flashObject = -1;
+    glm::vec3 flashColor = glm::vec3(1.0f, 0.1f, 0.1f);
+
     // door settings (only used when isDoor is true). The door model's origin must be on its hinge,
     // so turning it around y swings it like a real door.
     bool isDoor = false;

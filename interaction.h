@@ -13,6 +13,7 @@
 #include "player.h"
 #include "sound.h"
 #include "message.h"
+#include "lights.h"        // the event light, for flashes
 
 bool keys[8] = { false };          // keys the player has picked up (see givesKey / keyNeeded)
 
@@ -97,6 +98,11 @@ void resetObject(Scene& sc, Interactable& it)
     o.rotation = it.startRotation;
     o.scale = it.startScale;
     o.color = it.startColor;
+    if (it.flashObject >= 0)
+    {
+        sc.objects[it.flashObject].visible = false;
+        eventLightStrength = 0.0f;
+    }
 }
 
 void startInteraction(Scene& sc, int index, const Player& p)
@@ -284,6 +290,16 @@ void updateInteraction(Scene& sc, float dt)
             o.scale = it.startScale * glm::mix(glm::vec3(1.0f), it.amount, wave);
         if (it.animation == ANIM_COLOR)
             o.color = glm::mix(it.startColor, it.amount, wave);
+
+        if (it.flashObject >= 0)
+        {
+            // on during the top half of each wave, off in between: `repeats` hard flashes
+            bool on = a > 0.0f && a < 1.0f && wave > 0.5f;
+            sc.objects[it.flashObject].visible = on;
+            eventLightPos = it.cameraTarget + 0.7f * glm::normalize(it.cameraPosition - it.cameraTarget);
+            eventLightColor = it.flashColor;
+            eventLightStrength = on ? 0.6f : 0.0f;
+        }
     }
 
     if (t >= total)

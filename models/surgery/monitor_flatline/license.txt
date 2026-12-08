@@ -1,0 +1,11 @@
+Model Information:
+* title:	Heart Rate Monitor
+* source:	https://sketchfab.com/3d-models/heart-rate-monitor-2bb09c6144a84f3fa2c860a52f1cf473
+* author:	mosescu4262001 (https://sketchfab.com/mosescu4262001)
+
+Model License:
+* license type:	CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+* requirements:	Author must be credited. Commercial use is allowed.
+
+If you use this 3D model in your project be sure to copy paste this credit wherever you share it:
+This work is based on "Heart Rate Monitor" (https://sketchfab.com/3d-models/heart-rate-monitor-2bb09c6144a84f3fa2c860a52f1cf473) by mosescu4262001 (https://sketchfab.com/mosescu4262001) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)The geometry is cut from the heart monitor model above; the flatline texture was made for this project.
