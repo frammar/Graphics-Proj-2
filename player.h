@@ -6,6 +6,7 @@
 #include "model.h"
 #include "shader.h"
 #include "scene.h"
+#include "collision.h"
 
 // The character the user walks around with. The camera follows it in
 // first-person (camera at the eyes) or third-person (behind the shoulder).
@@ -52,14 +53,25 @@ glm::vec3 eye_pos(const Player& p)
     return p.position + glm::vec3(0.0f, eye_height, 0.0f);
 }
 
-void move_player(Player& p, int fwd, int side, float dt)
+void move_player(Player& p, int fwd, int side, float dt, const CollisionGrid& grid)
 {
     glm::vec3 f = flatForward(p);
     glm::vec3 Right = glm::normalize(glm::cross(f, glm::vec3(0.0f, 1.0f, 0.0f)));
 
     glm::vec3 dir = f * (float)fwd + Right * (float)side;
-    if (glm::length(dir) > 0.0f)
-        p.position += glm::normalize(dir) * p.speed * dt;
+    if (glm::length(dir) == 0.0f)
+        return;
+    glm::vec3 step = glm::normalize(dir) * p.speed * dt;
+
+    // if the player is already inside something (e.g. it started there), let them walk out of it
+    bool stuck = playerCollides(grid, p.position.x, p.position.z);
+
+    // move along x and along z separately: when one of them is blocked the other still works,
+    // so the player slides along a wall or a table instead of stopping dead
+    if (stuck || !playerCollides(grid, p.position.x + step.x, p.position.z))
+        p.position.x += step.x;
+    if (stuck || !playerCollides(grid, p.position.x, p.position.z + step.z))
+        p.position.z += step.z;
 }
 
 void TurnPlayer(Player& p, int yawDir, int pitch_dir, float dt)
