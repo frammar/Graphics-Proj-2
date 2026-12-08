@@ -37,6 +37,7 @@ struct Interactable
     int repeats = 1;              // how many times it goes out and back during `duration` (not used by ANIM_ROTATE)
 
     const char* sound = nullptr;  // .wav played when the animation starts (doors: the open creak)
+    bool isPickup = false;        // a pickup (e.g. a key) rises and spins, then disappears for good instead of resetting
     int givesKey = -1;           // key number the player picks up when this finishes (-1 = none)
 
     // door settings (only used when isDoor is true). The door model's origin must be on its hinge,

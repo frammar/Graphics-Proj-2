@@ -12,6 +12,7 @@
 #include "scene.h"
 #include "player.h"
 #include "sound.h"
+#include "message.h"
 
 bool keys[8] = { false };          // keys the player has picked up (see givesKey / keyNeeded)
 
@@ -68,6 +69,8 @@ int findInteractable(const Scene& sc, const Player& p)
     for (int i = 0; i < (int)sc.interactables.size(); i++)
     {
         const Interactable& it = sc.interactables[i];
+        if (!sc.objects[it.objectIndex].visible)
+            continue;                // e.g. a key that was already picked up
 
         float dist = glm::length(glm::vec2(it.cameraTarget.x - p.position.x, it.cameraTarget.z - p.position.z));
         if (dist > it.range)
@@ -126,7 +129,10 @@ void startInteraction(Scene& sc, int index, const Player& p)
     {
         // a door unlocks for good once the player has its key
         if (it.locked && it.keyNeeded >= 0 && keys[it.keyNeeded])
+        {
             it.locked = false;
+            showMessage(msgKeyUsed);
+        }
         inter.opens = !it.locked;
 
         // the camera spot marks the door's front side; work out which side the player is on
@@ -236,7 +242,10 @@ void updateInteraction(Scene& sc, float dt)
         // locked: darken around the door, rattle it against the frame, then light the room again
         inter.worldFade = ease(t, FLY_TIME, DOOR_DARK) - ease(t, LOCK_RATTLE, LOCK_LIGHT);
         if (before < DOOR_DARK && t >= DOOR_DARK)
+        {
             playSound("sounds/door_locked.wav");
+            showMessage(msgLocked);
+        }
 
         float rattle = 0.0f;
         if (t > DOOR_DARK && t < LOCK_RATTLE)
@@ -256,7 +265,18 @@ void updateInteraction(Scene& sc, float dt)
         if (a > 1.0f) a = 1.0f;
         float wave = 0.5f - 0.5f * cos(2.0f * 3.14159265f * it.repeats * a);   // 0 -> 1 -> 0, `repeats` times
 
-        if (it.animation == ANIM_ROTATE)
+        if (it.isPickup)
+        {
+            // rise a little while turning once, then vanish (the player has it now)
+            o.position = it.startPosition + glm::vec3(0.0f, 0.25f, 0.0f) * ease(a, 0.0f, 1.0f);
+            o.rotation.y = it.startRotation.y + 360.0f * ease(a, 0.0f, 1.0f);
+            if (a >= 1.0f && o.visible)
+            {
+                o.visible = false;
+                showMessage(msgKeyPicked);
+            }
+        }
+        else if (it.animation == ANIM_ROTATE)
             o.rotation = it.startRotation + it.amount * ease(a, 0.0f, 1.0f);
         if (it.animation == ANIM_TRANSLATE)
             o.position = it.startPosition + it.amount * wave;
