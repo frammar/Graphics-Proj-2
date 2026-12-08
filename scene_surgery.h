@@ -98,7 +98,8 @@ void buildSurgery(Scene& s)
     s.spotLightPosition  = glm::vec3(-1.5f, 2.8f, -3.62f);
     s.spotLightDirection = glm::vec3(0.0f, -1.0f, 0.0f);
 
-    s.playerStart = glm::vec3(0.0f, 0.0f, 4.5f);   // just inside the door
+    s.playerStart = glm::vec3(0.0f, 0.0f, 4.5f);   // just inside the door, facing into the room (-z)
+    s.gameStart = s.playerStart;
 
     // ---- interactive objects: press E when close and looking at them ----
     // Each one: which object, range, view angle, camera spot, what the camera looks at,

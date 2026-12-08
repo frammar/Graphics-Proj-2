@@ -33,4 +33,7 @@ struct Scene
     glm::vec3 spotLightDirection = glm::vec3(0.0f, -1.0f, 0.0f);
 
     glm::vec3 playerStart = glm::vec3(0.0f);  // where the player appears when switching to this scene
+    float playerStartYaw = -90.0f;            // which way they face there (degrees, like Player::yaw)
+    glm::vec3 gameStart = glm::vec3(0.0f);    // where the game begins, if it starts in this scene
+    float gameStartYaw = -90.0f;
 };

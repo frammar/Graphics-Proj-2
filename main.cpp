@@ -39,6 +39,7 @@ void switchScene(int n)
     cancelInteraction(scenes[curScene]);
     curScene = n;
     player.position = scenes[n].playerStart;
+    player.yaw = scenes[n].playerStartYaw;
 }
 
 void processInput(GLFWwindow* window)
@@ -144,8 +145,8 @@ void draw_scene(Scene& sc, Shader& shader)
         glm::vec3 tint = o.color * (1.0f - inter.screenFade);
         if (i != activeObj)
             tint *= 1.0f - inter.worldFade;
-        if (i == highlighted)
-            tint *= 1.3f;
+        // the object you can press E on glows at its edges, pulsing slowly
+        shader.setFloat("highlight", i == highlighted ? 0.55f + 0.25f * sin((float)glfwGetTime() * 5.0f) : 0.0f);
         shader.setVec3("tint", tint);
         shader.setMat4("model", makeModelMat(o));
         o.model->Draw(shader);
@@ -194,7 +195,8 @@ int main() {
     initHorror(scenes);
 
     player.model = new Model("models/player/security_guard/security_guard.obj");
-    player.position = scenes[curScene].playerStart;
+    player.position = scenes[curScene].gameStart;     // the game begins walking in through the lobby's entrance
+    player.yaw = scenes[curScene].gameStartYaw;
     computeRoomBox(rooms[0], scenes[0]);
     computeRoomBox(rooms[1], scenes[1]);
 
@@ -210,6 +212,7 @@ int main() {
         processInput(window);
 
         updateInteraction(scenes[curScene], deltaTime);
+        updateAutomatic(scenes[curScene], player, deltaTime);
         if (inter.switchTo >= 0)
             switchScene(inter.switchTo);
 
@@ -265,10 +268,12 @@ int main() {
         if ((player.thirdPerson || viewMode != VIEW_PERSP) && inter.active < 0)
         {
             ourShader.setVec3("tint", glm::vec3(1.0f - inter.screenFade));
+            ourShader.setFloat("highlight", 0.0f);
             drawPlayer(player, ourShader);
         }
 
         drawButtons(fbW, fb_h);
+        drawPrompt(highlighted >= 0 && inter.active < 0, deltaTime, fbW, fb_h);   // "PRESS E TO INTERACT"
         drawMessage(deltaTime, fbW, fb_h);
 
         glfwSwapBuffers(window);

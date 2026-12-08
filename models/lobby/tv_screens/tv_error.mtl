@@ -1,0 +1,5 @@
+newmtl tv_error
+Kd 1 1 1
+Ks 0 0 0
+map_Kd tv_error.png
+map_Ke tv_error.png
