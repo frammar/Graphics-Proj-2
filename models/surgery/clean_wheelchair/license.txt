@@ -9,3 +9,16 @@ Model License:
 
 If you use this 3D model in your project be sure to copy paste this credit wherever you share it:
 This work is based on "Hospital Reception Environment" (https://sketchfab.com/3d-models/hospital-reception-environment-3d5b0ae00f9b4e2dad266fa0cd4748cb) by CaseyPozzobon (https://sketchfab.com/CaseyPozzobon) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+
+---- bloody handprint baked onto the backrest ----
+Model Information:
+* title:	PSX Bloody Hand
+* source:	https://sketchfab.com/3d-models/psx-bloody-hand-8a4dae1146c74858a227457af2c4ef5a
+* author:	raydev (https://sketchfab.com/raydevv)
+
+Model License:
+* license type:	CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+* requirements:	Author must be credited. Commercial use is allowed.
+
+If you use this 3D model in your project be sure to copy paste this credit wherever you share it:
+This work is based on "PSX Bloody Hand" (https://sketchfab.com/3d-models/psx-bloody-hand-8a4dae1146c74858a227457af2c4ef5a) by raydev (https://sketchfab.com/raydevv) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
