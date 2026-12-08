@@ -1,0 +1,42 @@
+newmtl blood_drip
+Kd 1.0 1.0 1.0
+d 1.0
+illum 1
+map_Kd blood_drip.png
+map_d blood_drip.png
+
+newmtl blood_drops
+Kd 1.0 1.0 1.0
+d 1.0
+illum 1
+map_Kd blood_drops.png
+map_d blood_drops.png
+
+newmtl blood_pool
+Kd 1.0 1.0 1.0
+d 1.0
+illum 1
+map_Kd blood_pool.png
+map_d blood_pool.png
+
+newmtl blood_puddle
+Kd 1.0 1.0 1.0
+d 1.0
+illum 1
+map_Kd blood_puddle.png
+map_d blood_puddle.png
+
+newmtl blood_smear
+Kd 1.0 1.0 1.0
+d 1.0
+illum 1
+map_Kd blood_smear.png
+map_d blood_smear.png
+
+newmtl blood_spray
+Kd 1.0 1.0 1.0
+d 1.0
+illum 1
+map_Kd blood_spray.png
+map_d blood_spray.png
+

@@ -1,0 +1,9 @@
+Blood textures from Texture Ninja (https://texture.ninja/textures/Blood), public domain.
+  blood_pool.png    <- BloodDrop02.png
+  blood_puddle.png  <- BloodDrop01.png
+  blood_spray.png   <- BloodSpatter03.png
+  blood_smear.png   <- BloodSpatter01.png
+  blood_drip.png    <- BloodLeak03.png
+  blood_drops.png   <- BloodSpatter06.png
+Each was cropped to the splat, shrunk (512-1024 px) and darkened to dried-blood red.
+room_blood.obj was made for this project: one flat square per splat, in surgery-room world coordinates.
