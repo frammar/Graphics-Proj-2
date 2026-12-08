@@ -14,6 +14,7 @@ struct SceneObject
     glm::vec3 rotation = glm::vec3(0.0f);   // degrees around x, y, z
     glm::vec3 scale = glm::vec3(1.0f);
     glm::vec3 color = glm::vec3(1.0f);      // tint, used by color-change animations
+    bool visible = true;                    // false = not drawn (e.g. a key after it is picked up)
 };
 
 // One room (venue). The game holds two of these and switches between them.

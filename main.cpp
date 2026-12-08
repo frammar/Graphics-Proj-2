@@ -112,7 +112,7 @@ void draw_scene(Scene& sc, Shader& shader)
     for (int i = 0; i < (int)sc.objects.size(); i++)
     {
         SceneObject& o = sc.objects[i];
-        if (o.model == nullptr)
+        if (o.model == nullptr || !o.visible)
             continue;
 
         // tint: the object's color, darkened by the interaction fades, brighter if it can be interacted with
@@ -156,6 +156,8 @@ int main() {
     glfwSwapInterval(1);
 
     Shader ourShader("shaders/lighting.vert", "shaders/lighting.frag");
+
+    initMessages();
 
     buildLobby(scenes[0]);
     buildSurgery(scenes[1]);
@@ -211,6 +213,8 @@ int main() {
             ourShader.setVec3("tint", glm::vec3(1.0f - inter.screenFade));
             drawPlayer(player, ourShader);
         }
+
+        drawMessage(deltaTime, fbW, fb_h);
 
         glfwSwapBuffers(window);
         glfwPollEvents();

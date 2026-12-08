@@ -98,8 +98,8 @@ void buildSurgery(Scene& s)
     // Each one: which object, range, view angle, camera spot, what the camera looks at,
     // animation, how long it plays, and how much it changes.
 
-    // door (rotation): locked until the player has the key from the specimen,
-    // then it creaks open and the camera goes through it into the lobby
+    // door (rotation): creaks open and the camera goes through it into the lobby
+    // (the locked door that needs the key is in the lobby)
     Interactable doorI;
     doorI.objectIndex = 16;
     doorI.range = 1.6f;
@@ -108,8 +108,6 @@ void buildSurgery(Scene& s)
     doorI.cameraTarget = glm::vec3(0.0f, 1.3f, 5.63f);
     doorI.isDoor = true;
     doorI.openAngle = -100.0f;          // negative = swings out of the room, away from the player
-    doorI.locked = true;
-    doorI.keyNeeded = 0;
     doorI.targetScene = 0;
     doorI.sound = "sounds/door_open.wav";
     s.interactables.push_back(doorI);
@@ -154,8 +152,8 @@ void buildSurgery(Scene& s)
     wheelI.sound = "sounds/wheelchair.wav";
     s.interactables.push_back(wheelI);
 
-    // specimen jar (scaling): the jar swells twice as if something inside is pushing out,
-    // and the player finds the door key with it. (The jar is scaled, not the specimen: the dirty glass hides the specimen.)
+    // specimen jar (scaling): the jar swells twice as if something inside is pushing out
+    // (the jar is scaled, not the specimen: the dirty glass hides the specimen)
     Interactable specimenI;
     specimenI.objectIndex = 19;
     specimenI.range = 1.6f;
@@ -166,7 +164,6 @@ void buildSurgery(Scene& s)
     specimenI.duration = 3.0f;
     specimenI.amount = glm::vec3(1.25f);
     specimenI.repeats = 2;
-    specimenI.givesKey = 0;
     specimenI.sound = "sounds/specimen.wav";
     s.interactables.push_back(specimenI);
 }
