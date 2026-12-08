@@ -26,8 +26,8 @@ const float eye_height = 1.6f;
 const float PLAYER_SCALE = 1.25f;
 
 const float FOV_deg = 45.0f;
-const float tpDist = 1.8f;
-const float TP_SIDE = 0.5f;
+const float tpDist = 0.7f;     // how far behind the player the third-person camera sits (close, over the shoulder)
+const float TP_SIDE = 0.2f;    // how far to the side of the player it sits
 const float waistY = 1.1f;
 const float headY = 1.75f;
 const float min_behind = 0.25f;
