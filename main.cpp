@@ -23,6 +23,7 @@ const int scrW = 1280, SCR_HEIGHT = 720;
 float deltaTime = 0.0f, last_frame = 0.0f;
 
 Scene scenes[2];
+CollisionGrid grids[2];    // which floor cells each scene's models block (see collision.h)
 int curScene = 1;
 
 Player player;
@@ -66,7 +67,7 @@ void processInput(GLFWwindow* window)
     if (glfwGetKey(window, GLFW_KEY_S) == GLFW_PRESS) f -= 1;
     if (glfwGetKey(window, GLFW_KEY_D) == GLFW_PRESS) s += 1;
     if (glfwGetKey(window, GLFW_KEY_A) == GLFW_PRESS) s -= 1;
-    move_player(player, f, s, deltaTime);
+    move_player(player, f, s, deltaTime, grids[curScene]);
     keepInside(player, scenes[curScene]);
 
     int turnYaw = 0, turn_pitch = 0;
@@ -158,9 +159,15 @@ int main() {
 
     buildLobby(scenes[0]);
     buildSurgery(scenes[1]);
+    buildCollisionGrid(grids[0], scenes[0]);
+    buildCollisionGrid(grids[1], scenes[1]);
 
     player.model = new Model("models/player/security_guard/security_guard.obj");
     player.position = scenes[curScene].playerStart;
+
+    // start the frame timer now, not at 0: loading takes a few seconds, and the first
+    // deltaTime would otherwise be that long, making the player jump (even through objects)
+    last_frame = (float)glfwGetTime();
 
     while (!glfwWindowShouldClose(window)) {
         float now = (float)glfwGetTime();
