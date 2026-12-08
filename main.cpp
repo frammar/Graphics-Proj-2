@@ -24,6 +24,7 @@ float deltaTime = 0.0f, last_frame = 0.0f;
 
 Scene scenes[2];
 CollisionGrid grids[2];    // which floor cells each scene's models block (see collision.h)
+RoomBox rooms[2];          // box around each scene, used to frame the view buttons' cameras (see views.h)
 int curScene = 1;
 
 Player player;
@@ -82,6 +83,12 @@ void key_callback(GLFWwindow* window, int key, int scancode, int action, int mod
 {
     if (action != GLFW_PRESS) return;
     if (inter.active >= 0) return;   // no camera switch in the middle of an interaction
+
+    // view buttons: 3 top, 4 front, 5 side, 6 perspective (the player's view; again = first/third person)
+    if (key == GLFW_KEY_3) pressViewButton(VIEW_TOP, player);
+    if (key == GLFW_KEY_4) pressViewButton(VIEW_FRONT, player);
+    if (key == GLFW_KEY_5) pressViewButton(VIEW_SIDE, player);
+    if (key == GLFW_KEY_6) pressViewButton(VIEW_PERSP, player);
 
     if (key == GLFW_KEY_P)
         player.thirdPerson = !player.thirdPerson;
@@ -158,6 +165,7 @@ int main() {
     Shader ourShader("shaders/lighting.vert", "shaders/lighting.frag");
 
     initMessages();
+    initButtons();
 
     buildLobby(scenes[0]);
     buildSurgery(scenes[1]);
@@ -166,6 +174,8 @@ int main() {
 
     player.model = new Model("models/player/security_guard/security_guard.obj");
     player.position = scenes[curScene].playerStart;
+    computeRoomBox(rooms[0], scenes[0]);
+    computeRoomBox(rooms[1], scenes[1]);
 
     // start the frame timer now, not at 0: loading takes a few seconds, and the first
     // deltaTime would otherwise be that long, making the player jump (even through objects)
@@ -200,6 +210,9 @@ int main() {
         Scene& sc = scenes[curScene];
         glm::mat4 Projection = glm::perspective(glm::radians(FOV_deg), aspect, 0.1f, 100.0f);
         glm::mat4 view = PlayerView(player, sc);
+        // Top, Front or Side is on: use its camera instead (an interaction still uses its own camera)
+        if (viewMode != VIEW_PERSP && inter.active < 0)
+            viewButtonCamera(rooms[curScene], view, Projection);
         if (inter.active >= 0)
             view = glm::lookAt(inter.eye, inter.target, glm::vec3(0.0f, 1.0f, 0.0f));
 
@@ -207,13 +220,15 @@ int main() {
         ourShader.setMat4("view", view);
 
         draw_scene(scenes[curScene], ourShader);
-        // the player model is hidden while an interaction has the camera, so it never blocks the object
-        if (player.thirdPerson && inter.active < 0)
+        // the player model is hidden while an interaction has the camera, so it never blocks the object.
+        // It is drawn in third person and in the Top, Front and Side views, so you can see it move there.
+        if ((player.thirdPerson || viewMode != VIEW_PERSP) && inter.active < 0)
         {
             ourShader.setVec3("tint", glm::vec3(1.0f - inter.screenFade));
             drawPlayer(player, ourShader);
         }
 
+        drawButtons(fbW, fb_h);
         drawMessage(deltaTime, fbW, fb_h);
 
         glfwSwapBuffers(window);
