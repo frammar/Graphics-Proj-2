@@ -8,7 +8,8 @@ struct Material {
     sampler2D texture_emissive1;  // glow image (e.g. lamp rings), only some models have one
 };
 uniform Material material;
-uniform int hasEmissive;          // 1 if this mesh has a glow image, set in mesh.h
+uniform int hasEmissive;
+uniform vec3 tint;                // per-object color from main.cpp (interaction color change, fades, highlight)          // 1 if this mesh has a glow image, set in mesh.h
 
 void main()
 {
@@ -19,5 +20,5 @@ void main()
     vec3 color = texColor.rgb;
     if (hasEmissive == 1)
         color += texture(material.texture_emissive1, TexCoords).rgb;
-    FragColor = vec4(color, 1.0);
+    FragColor = vec4(color * tint, 1.0);
 }

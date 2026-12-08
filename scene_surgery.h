@@ -31,6 +31,8 @@ void buildSurgery(Scene& s)
     Model* tray     = new Model("models/surgery/food_table/food_table.obj");
     Model* bedMach  = new Model("models/surgery/bedside_machine/bedside_machine.obj");
     Model* wheel    = new Model("models/surgery/clean_wheelchair/clean_wheelchair.obj");
+    // the door was cut out of the room model so it can swing; its origin is on the hinge
+    Model* door     = new Model("models/surgery/door/door.obj");
     // blood decals
     Model* pool     = new Model("models/surgery/blood_spattered/blood_spattered.obj");
     Model* spray    = new Model("models/surgery/blood_splatter/blood_splatter.obj");
@@ -68,6 +70,9 @@ void buildSurgery(Scene& s)
 
     // left wall
     s.objects.push_back({ shelf,    glm::vec3(-4.4f,  0.0f,    3.2f),  glm::vec3(0.0f),               glm::vec3(6.0f)   }); // 15
+
+    // the door in the +Z wall (hinge on the left side seen from inside)
+    s.objects.push_back({ door,     glm::vec3(-0.4586f, 0.0f, 5.6347f), glm::vec3(0.0f),             glm::vec3(1.0f)   }); // 16
 
     // ---- blood: the patient fell off the table and crawled out through the curtain gap toward the door ----
     // pool under the table
@@ -140,8 +145,8 @@ void buildSurgery(Scene& s)
     s.objects.push_back({ drops,   glm::vec3(-4.6f, 1.3f, 4.4f), glm::vec3(0.0f, 90.0f, 0.0f), glm::vec3(1.3f) }); // droplets on the left wall
 
     // glass objects go last so they can be blended over everything behind them
-    s.objects.push_back({ glassCab, glm::vec3(-4.35f, 0.0f,   -1.2f),  glm::vec3(0.0f),               glm::vec3(1.0f)   }); // 66
-    s.objects.push_back({ jar,      glm::vec3( 1.75f, 1.047f,  5.2f),  glm::vec3(0.0f),               glm::vec3(0.015f) }); // 67 (jar is last)
+    s.objects.push_back({ glassCab, glm::vec3(-4.35f, 0.0f,   -1.2f),  glm::vec3(0.0f),               glm::vec3(1.0f)   }); // 67
+    s.objects.push_back({ jar,      glm::vec3( 1.75f, 1.047f,  5.2f),  glm::vec3(0.0f),               glm::vec3(0.015f) }); // 68 (jar is last)
 
     // the player can't walk past these
     s.minX = -4.3f;  s.maxX = 4.3f;
@@ -156,4 +161,80 @@ void buildSurgery(Scene& s)
     s.spotLightDirection = glm::vec3(0.0f, -1.0f, 0.0f);
 
     s.playerStart = glm::vec3(0.0f, 0.0f, 4.5f);   // just inside the door
+
+    // ---- interactive objects: press E when close and looking at them ----
+    // Each one: which object, range, view angle, camera spot, what the camera looks at,
+    // animation, how long it plays, and how much it changes.
+
+    // door (rotation): locked until the player has the key from the specimen,
+    // then it creaks open and the camera goes through it into the lobby
+    Interactable doorI;
+    doorI.objectIndex = 16;
+    doorI.range = 1.6f;
+    doorI.viewAngle = 35.0f;
+    doorI.cameraPosition = glm::vec3(0.0f, 1.3f, 2.2f);
+    doorI.cameraTarget = glm::vec3(0.0f, 1.3f, 5.63f);
+    doorI.isDoor = true;
+    doorI.openAngle = -100.0f;          // negative = swings out of the room, away from the player
+    doorI.locked = true;
+    doorI.keyNeeded = 0;
+    doorI.targetScene = 0;
+    doorI.sound = "sounds/door_open.wav";
+    s.interactables.push_back(doorI);
+
+    // surgical lamp (rotation): spins two full turns, so it ends where it started
+    Interactable lampI;
+    lampI.objectIndex = 2;
+    lampI.range = 2.6f;
+    lampI.viewAngle = 35.0f;
+    lampI.cameraPosition = glm::vec3(-0.5f, 2.3f, -2.5f);
+    lampI.cameraTarget = glm::vec3(-1.5f, 3.3f, -3.62f);
+    lampI.animation = ANIM_ROTATE;
+    lampI.duration = 4.0f;
+    lampI.amount = glm::vec3(0.0f, 720.0f, 0.0f);
+    lampI.sound = "sounds/lamp.wav";
+    s.interactables.push_back(lampI);
+
+    // heart monitor (color): flashes red three times like a heartbeat
+    Interactable monitorI;
+    monitorI.objectIndex = 4;
+    monitorI.range = 2.0f;
+    monitorI.viewAngle = 30.0f;
+    monitorI.cameraPosition = glm::vec3(0.65f, 1.25f, -3.75f);
+    monitorI.cameraTarget = glm::vec3(0.65f, 1.0f, -5.1f);
+    monitorI.animation = ANIM_COLOR;
+    monitorI.duration = 3.0f;
+    monitorI.amount = glm::vec3(2.0f, 0.15f, 0.15f);
+    monitorI.repeats = 3;
+    monitorI.sound = "sounds/monitor.wav";
+    s.interactables.push_back(monitorI);
+
+    // wheelchair (translation): rolls out from the tanks and back
+    Interactable wheelI;
+    wheelI.objectIndex = 7;
+    wheelI.range = 2.0f;
+    wheelI.viewAngle = 30.0f;
+    wheelI.cameraPosition = glm::vec3(1.4f, 1.5f, -2.3f);
+    wheelI.cameraTarget = glm::vec3(2.8f, 0.5f, -3.9f);
+    wheelI.animation = ANIM_TRANSLATE;
+    wheelI.duration = 3.0f;
+    wheelI.amount = glm::vec3(-1.0f, 0.0f, 0.0f);
+    wheelI.sound = "sounds/wheelchair.wav";
+    s.interactables.push_back(wheelI);
+
+    // specimen jar (scaling): the jar swells twice as if something inside is pushing out,
+    // and the player finds the door key with it. (The jar is scaled, not the specimen: the dirty glass hides the specimen.)
+    Interactable specimenI;
+    specimenI.objectIndex = 68;
+    specimenI.range = 1.6f;
+    specimenI.viewAngle = 30.0f;
+    specimenI.cameraPosition = glm::vec3(1.75f, 1.5f, 4.5f);
+    specimenI.cameraTarget = glm::vec3(1.75f, 1.25f, 5.2f);
+    specimenI.animation = ANIM_SCALE;
+    specimenI.duration = 3.0f;
+    specimenI.amount = glm::vec3(1.25f);
+    specimenI.repeats = 2;
+    specimenI.givesKey = 0;
+    specimenI.sound = "sounds/specimen.wav";
+    s.interactables.push_back(specimenI);
 }
