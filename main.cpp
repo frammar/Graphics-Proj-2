@@ -83,6 +83,19 @@ void processInput(GLFWwindow* window)
 void key_callback(GLFWwindow* window, int key, int scancode, int action, int mods)
 {
     if (action != GLFW_PRESS) return;
+
+    // horror and light keys work at any time, even during an interaction
+    if (key == GLFW_KEY_H)
+        toggleHorror(scenes);
+    if (key == GLFW_KEY_L)
+        lampsOn = !lampsOn;
+    if (key == GLFW_KEY_LEFT_BRACKET && lightLevel > 0.05f)
+        lightLevel -= 0.1f;
+    if (key == GLFW_KEY_RIGHT_BRACKET && lightLevel < 1.45f)
+        lightLevel += 0.1f;
+    if (key == GLFW_KEY_K)
+        spotColorIndex = (spotColorIndex + 1) % NUM_SPOT_COLORS;
+
     if (inter.active >= 0) return;   // no camera switch in the middle of an interaction
 
     if (key == GLFW_KEY_P)
@@ -168,6 +181,7 @@ int main() {
     buildSurgery(scenes[1]);
     buildCollisionGrid(grids[0], scenes[0]);
     buildCollisionGrid(grids[1], scenes[1]);
+    initHorror(scenes);
 
     player.model = new Model("models/player/security_guard/security_guard.obj");
     player.position = scenes[curScene].playerStart;
@@ -186,6 +200,8 @@ int main() {
         updateInteraction(scenes[curScene], deltaTime);
         if (inter.switchTo >= 0)
             switchScene(inter.switchTo);
+
+        updateHorror(deltaTime, scenes);   // before the shadow pass, so the swaying lamp's shadows match
 
         highlighted = -1;
         if (inter.active < 0)
@@ -217,6 +233,7 @@ int main() {
         glm::mat4 view = PlayerView(player, sc);
         if (inter.active >= 0)
             view = glm::lookAt(inter.eye, inter.target, glm::vec3(0.0f, 1.0f, 0.0f));
+        view = horrorShake() * view;   // camera shake (does nothing when horror is off)
 
         ourShader.setMat4("projection", Projection);
         ourShader.setMat4("view", view);

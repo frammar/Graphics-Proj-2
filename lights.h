@@ -12,10 +12,27 @@
 
 const int MAX_POINT_LIGHTS = 4;   // must match MAX_POINT_LIGHTS in lighting.frag
 
-float lightLevel = 1.0f;                                   // room lights: 0 = off, 1 = normal
+// ---- set by the light keys (main.cpp key_callback) ----
+bool lampsOn = true;                                       // L: wall lamps on/off
+float lightLevel = 1.0f;                                   // [ and ]: wall lamp brightness, 0 to 1.5
+int spotColorIndex = 0;                                    // K: which spotlight color
+
 glm::vec3 pointColor = glm::vec3(0.9f, 1.0f, 1.2f);       // cold blue-grey wall lamps (times 0.5 below)
-glm::vec3 spotColor = glm::vec3(1.0f, 0.97f, 0.9f);        // surgical lamp: harsh cool white (the one bright spot)
-glm::vec3 spotDirOffset = glm::vec3(0.0f);                 // added to the spot direction (horror makes it sway)
+
+// spotlight colors the K key cycles through
+const int NUM_SPOT_COLORS = 4;
+glm::vec3 spotColors[NUM_SPOT_COLORS] = {
+    glm::vec3(1.0f, 0.97f, 0.9f),   // harsh cool white (surgical lamp)
+    glm::vec3(1.0f, 0.15f, 0.1f),   // red
+    glm::vec3(0.4f, 1.0f, 0.4f),    // sickly green
+    glm::vec3(0.4f, 0.6f, 1.0f)     // cold blue
+};
+
+// ---- set by the horror effect (horror.h); these neutral values mean "no effect" ----
+float flicker = 1.0f;                                      // multiplies every lamp and glow (flickering)
+glm::vec3 colorShift = glm::vec3(1.0f);                    // multiplies every lamp's color (turns red)
+float extraFog = 0.0f;                                     // added to fogDensity (darkness closes in)
+glm::vec3 spotDirOffset = glm::vec3(0.0f);                 // added to the spot direction (the lamp sways)
 
 // event light: one extra point light the game turns on for effects
 // (M4: specimen jar glow, heart monitor flash). Set these from main.cpp each frame.
@@ -36,8 +53,9 @@ void setLights(Shader& s, const Scene& sc, glm::vec3 viewPos, glm::vec3 playerPo
     s.setFloat("specularStrength", 0.3f);
 
     s.setVec3("playerPos", playerPos);
-    s.setFloat("fogDensity", fogDensity);
+    s.setFloat("fogDensity", fogDensity + extraFog);
     s.setVec3("fogColor", fogColor);
+    s.setFloat("emissiveLevel", flicker);   // glowing lamp rings and screens flicker with the lights
 
     // directional: faint, cold moonlight coming in through the window on the +X wall
     s.setVec3("dirLight.direction", -1.0f, -0.6f, -0.2f);
@@ -46,6 +64,11 @@ void setLights(Shader& s, const Scene& sc, glm::vec3 viewPos, glm::vec3 playerPo
     s.setVec3("dirLight.specular", 0.05f, 0.05f, 0.07f);
 
     // point lights: the room's lamps, at the positions the scene file gives
+    // the lamps' final color: base color, horror color shift, key brightness, horror flicker, on/off
+    glm::vec3 lamp = pointColor * colorShift * lightLevel * flicker;
+    if (!lampsOn)
+        lamp = glm::vec3(0.0f);
+
     int count = (int)sc.pointLightPositions.size();
     if (count > MAX_POINT_LIGHTS)
         count = MAX_POINT_LIGHTS;
@@ -53,9 +76,9 @@ void setLights(Shader& s, const Scene& sc, glm::vec3 viewPos, glm::vec3 playerPo
     {
         std::string name = "pointLights[" + std::to_string(i) + "]";
         s.setVec3(name + ".position", sc.pointLightPositions[i]);
-        s.setVec3(name + ".ambient", pointColor * 0.01f * lightLevel);
-        s.setVec3(name + ".diffuse", pointColor * 0.5f * lightLevel);
-        s.setVec3(name + ".specular", pointColor * 0.2f * lightLevel);
+        s.setVec3(name + ".ambient", lamp * 0.01f);
+        s.setVec3(name + ".diffuse", lamp * 0.5f);
+        s.setVec3(name + ".specular", lamp * 0.2f);
         // how fast the light fades with distance (LearnOpenGL table, about 13 units of reach):
         // each lamp only lights a small pool around itself, the rest of the room stays dark
         s.setFloat(name + ".constant", 1.0f);
@@ -69,9 +92,10 @@ void setLights(Shader& s, const Scene& sc, glm::vec3 viewPos, glm::vec3 playerPo
     s.setVec3("spotLight.direction", sc.spotLightDirection + spotDirOffset);
     s.setFloat("spotLight.cutOff", glm::cos(glm::radians(18.0f)));       // full brightness inside 18 degrees
     s.setFloat("spotLight.outerCutOff", glm::cos(glm::radians(25.0f)));  // fades out by 25 degrees
+    glm::vec3 spot = spotColors[spotColorIndex] * colorShift * flicker;
     s.setVec3("spotLight.ambient", 0.0f, 0.0f, 0.0f);
-    s.setVec3("spotLight.diffuse", spotColor);
-    s.setVec3("spotLight.specular", spotColor);
+    s.setVec3("spotLight.diffuse", spot);
+    s.setVec3("spotLight.specular", spot);
     // about 70% strength at the table, 1.8 units below the lamp (LearnOpenGL table, 32 units row)
     s.setFloat("spotLight.constant", 1.0f);
     s.setFloat("spotLight.linear", 0.14f);

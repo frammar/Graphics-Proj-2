@@ -67,6 +67,7 @@ uniform int shadowsOn;            // 1 = shadows, 0 = off (O key)
 uniform vec3 playerPos;           // darkness is measured from the player (lights.h)
 uniform float fogDensity;         // how fast things fade to black with distance
 uniform vec3 fogColor;
+uniform float emissiveLevel;      // 1 = full glow; the horror flicker lowers it
 
 vec3 CalcDirLight(DirLight light, vec3 normal, vec3 viewDir, vec3 color);
 vec3 CalcPointLight(PointLight light, vec3 normal, vec3 fragPos, vec3 viewDir, vec3 color);
@@ -97,7 +98,7 @@ void main()
 
     // glowing parts are added after the lighting, so they still glow in the dark
     if (hasEmissive == 1)
-        result += texture(material.texture_emissive1, TexCoords).rgb;
+        result += texture(material.texture_emissive1, TexCoords).rgb * emissiveLevel;
 
     // darkness: the farther from the player, the more this point fades into black.
     // fog = 1 right next to the player and drops toward 0 with distance (fogDensity in lights.h)
