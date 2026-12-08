@@ -161,7 +161,7 @@ void buildLobby(Scene& s)
     doorI.cameraPosition = glm::vec3(0.0f, 1.3f, 3.0f);
     doorI.cameraTarget = glm::vec3(0.0f, 1.3f, 4.46f);   // the middle of the door
     doorI.isDoor = true;
-    doorI.openAngle = -100.0f;          // negative = swings into the wall side, away from the player
+    doorI.openAngle = -100.0f;          // negative = swings away from the player, through the doorway cut in the wall
     doorI.locked = true;
     doorI.keyNeeded = 0;                // key 0 = the surgery room key on the desk
     doorI.targetScene = 1;              // goes to the surgery room

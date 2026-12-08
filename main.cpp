@@ -27,7 +27,7 @@ float deltaTime = 0.0f, last_frame = 0.0f;
 Scene scenes[2];
 CollisionGrid grids[2];    // which floor cells each scene's models block (see collision.h)
 RoomBox rooms[2];          // box around each scene, used to frame the view buttons' cameras (see views.h)
-int curScene = 1;
+int curScene = 0;          // the game starts in the reception (lobby)
 
 Player player;
 int highlighted = -1;      // object the player could interact with right now (drawn a bit brighter)
