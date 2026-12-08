@@ -5,6 +5,7 @@
 in vec3 FragPos;
 in vec3 Normal;
 in vec2 TexCoords;
+in vec4 FragPosLightSpace;
 
 out vec4 FragColor;
 
@@ -59,9 +60,17 @@ uniform PointLight pointLights[MAX_POINT_LIGHTS];
 uniform int numPointLights;       // how many of the 4 the current scene really uses
 uniform SpotLight spotLight;
 
+uniform sampler2D shadowMap;      // depth seen from the spotlight (shadows.h)
+uniform int shadowsOn;            // 1 = shadows, 0 = off (O key)
+
+uniform vec3 playerPos;           // darkness is measured from the player (lights.h)
+uniform float fogDensity;         // how fast things fade to black with distance
+uniform vec3 fogColor;
+
 vec3 CalcDirLight(DirLight light, vec3 normal, vec3 viewDir, vec3 color);
 vec3 CalcPointLight(PointLight light, vec3 normal, vec3 fragPos, vec3 viewDir, vec3 color);
 vec3 CalcSpotLight(SpotLight light, vec3 normal, vec3 fragPos, vec3 viewDir, vec3 color);
+float CalcShadow(vec3 normal, vec3 lightDir);
 
 void main()
 {
@@ -83,6 +92,12 @@ void main()
     // glowing parts are added after the lighting, so they still glow in the dark
     if (hasEmissive == 1)
         result += texture(material.texture_emissive1, TexCoords).rgb;
+
+    // darkness: the farther from the player, the more this point fades into black.
+    // fog = 1 right next to the player, about 0.6 at 3 units, 0.2 at 6, almost 0 at 9
+    float dist = length(FragPos - playerPos);
+    float fog = exp(-(dist * fogDensity) * (dist * fogDensity));
+    result = mix(fogColor, result, fog);
 
     FragColor = vec4(result * tint, 1.0);
 }
@@ -136,8 +151,45 @@ vec3 CalcSpotLight(SpotLight light, vec3 normal, vec3 fragPos, vec3 viewDir, vec
     float epsilon = light.cutOff - light.outerCutOff;
     float intensity = clamp((theta - light.outerCutOff) / epsilon, 0.0, 1.0);
 
+    // 0 = fully lit, 1 = fully in shadow; only the spotlight's direct light is blocked
+    float shadow = CalcShadow(normal, lightDir);
+
     vec3 ambient  = light.ambient * color;
     vec3 diffuse  = light.diffuse * diff * color;
     vec3 specular = light.specular * spec * specularStrength;
-    return (ambient + (diffuse + specular) * intensity) * attenuation;
+    return (ambient + (1.0 - shadow) * (diffuse + specular) * intensity) * attenuation;
+}
+
+// Is something between the spotlight and this point? Returns 0 (lit) to 1 (in shadow).
+float CalcShadow(vec3 normal, vec3 lightDir)
+{
+    if (shadowsOn == 0)
+        return 0.0;
+
+    // perspective divide, then -1..1 -> 0..1, so xy is a position in the shadow map
+    // and z is this point's depth as seen from the lamp
+    vec3 proj = FragPosLightSpace.xyz / FragPosLightSpace.w;
+    proj = proj * 0.5 + 0.5;
+
+    // behind the lamp or farther than its far plane: not in shadow
+    if (FragPosLightSpace.w <= 0.0 || proj.z > 1.0)
+        return 0.0;
+
+    // bias: a small offset so a surface doesn't shadow itself (stripy "shadow acne").
+    // Surfaces at a steep angle to the light need a bigger one.
+    float bias = max(0.0005 * (1.0 - dot(normal, lightDir)), 0.0001);
+
+    // PCF: test the 3x3 neighboring shadow map pixels and average them, for soft edges
+    float shadow = 0.0;
+    vec2 texelSize = 1.0 / vec2(textureSize(shadowMap, 0));
+    for (int x = -1; x <= 1; x++)
+    {
+        for (int y = -1; y <= 1; y++)
+        {
+            float closestDepth = texture(shadowMap, proj.xy + vec2(x, y) * texelSize).r;
+            if (proj.z - bias > closestDepth)
+                shadow += 1.0;
+        }
+    }
+    return shadow / 9.0;
 }

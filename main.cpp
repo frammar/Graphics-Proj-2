@@ -16,6 +16,7 @@
 #include "scene_surgery.h"
 #include "horror.h"
 #include "lights.h"
+#include "shadows.h"
 #include "interaction.h"
 #include "ui.h"
 
@@ -86,6 +87,9 @@ void key_callback(GLFWwindow* window, int key, int scancode, int action, int mod
 
     if (key == GLFW_KEY_P)
         player.thirdPerson = !player.thirdPerson;
+
+    if (key == GLFW_KEY_O)
+        shadowsOn = !shadowsOn;
 }
 
 void framebufferSizeCallback(GLFWwindow* window, int width, int height)
@@ -157,6 +161,8 @@ int main() {
     glfwSwapInterval(1);
 
     Shader ourShader("shaders/lighting.vert", "shaders/lighting.frag");
+    Shader shadowShader("shaders/shadow.vert", "shaders/shadow.frag");
+    initShadowMap();
 
     buildLobby(scenes[0]);
     buildSurgery(scenes[1]);
@@ -189,14 +195,24 @@ int main() {
                 highlighted = scenes[curScene].interactables[i].objectIndex;
         }
 
-        glClearColor(0.02f, 0.02f, 0.03f, 1.0f);
+        Scene& sc = scenes[curScene];
+        glfwGetFramebufferSize(window, &fbW, &fb_h);
+
+        // pass 1: draw the scene from the spotlight into the shadow map (see shadows.h)
+        glm::mat4 lightSpace = spotLightSpace(sc);
+        beginShadowPass(shadowShader, lightSpace);
+        draw_scene(sc, shadowShader);
+        if (player.thirdPerson && inter.active < 0)   // the body only casts a shadow when it is drawn
+            drawPlayer(player, shadowShader);
+        endShadowPass(fbW, fb_h);
+
+        // pass 2: the normal drawing
+        glClearColor(fogColor.r, fogColor.g, fogColor.b, 1.0f);   // background matches the darkness
         glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 
         ourShader.use();
 
-        glfwGetFramebufferSize(window, &fbW, &fb_h);
         float aspect = (fb_h > 0) ? (float)fbW / (float)fb_h : 1.0f;
-        Scene& sc = scenes[curScene];
         glm::mat4 Projection = glm::perspective(glm::radians(FOV_deg), aspect, 0.1f, 100.0f);
         glm::mat4 view = PlayerView(player, sc);
         if (inter.active >= 0)
@@ -208,7 +224,8 @@ int main() {
         // the camera's position is the last column of the inverse view matrix
         // (works in first person, third person and during interactions)
         glm::vec3 camPos = glm::vec3(glm::inverse(view)[3]);
-        setLights(ourShader, sc, camPos);
+        setLights(ourShader, sc, camPos, eye_pos(player));
+        useShadowMap(ourShader, lightSpace);
 
         draw_scene(scenes[curScene], ourShader);
         // the player model is hidden while an interaction has the camera, so it never blocks the object
