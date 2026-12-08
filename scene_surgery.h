@@ -36,6 +36,8 @@ void buildSurgery(Scene& s)
     // all the blood in the room: one flat textured square per splat, baked into a single model
     // (built in world coordinates, so it is placed at the origin with scale 1)
     Model* blood    = new Model("models/surgery/room_blood/room_blood.obj");
+    // the heart monitor's screen only, with a red flatline; hidden until the monitor interaction flashes it
+    Model* flatline = new Model("models/surgery/monitor_flatline/monitor_flatline.obj");
 
     // place them: model, position, rotation (degrees), scale
     // the room is stretched taller (7.0 on y) so the surgical machine fits under the ceiling
@@ -79,6 +81,10 @@ void buildSurgery(Scene& s)
     // glass objects go last so they can be blended over everything behind them
     s.objects.push_back({ glassCab, glm::vec3(-4.35f, 0.0f,   -1.2f),  glm::vec3(0.0f),               glm::vec3(1.0f)   }); // 18
     s.objects.push_back({ jar,      glm::vec3( 1.75f, 1.047f,  5.2f),  glm::vec3(0.0f),               glm::vec3(0.015f) }); // 19 (jar is last)
+
+    // red flatline over the monitor screen: same spot, turn and size as the monitor (object 4), starts hidden
+    // (opaque and far from the glass, so drawing it after the jar is fine)
+    s.objects.push_back({ flatline, glm::vec3( 0.65f, 0.09f,  -5.1f),  glm::vec3(0.0f, 180.0f, 0.0f), glm::vec3(0.02f), glm::vec3(1.0f), false }); // 20
 
     // the player can't walk past these
     s.minX = -4.3f;  s.maxX = 4.3f;
@@ -125,7 +131,8 @@ void buildSurgery(Scene& s)
     lampI.sound = "sounds/lamp.wav";
     s.interactables.push_back(lampI);
 
-    // heart monitor (color): flashes red three times like a heartbeat
+    // heart monitor (color): the screen flatlines, flashing a red flat line three times
+    // and lighting the corner red each time; the monitor itself keeps its colour
     Interactable monitorI;
     monitorI.objectIndex = 4;
     monitorI.range = 2.2f;
@@ -134,8 +141,9 @@ void buildSurgery(Scene& s)
     monitorI.cameraTarget = glm::vec3(0.65f, 1.3f, -5.1f);   // middle of the screen (1.1..1.5 high), close to eye height
     monitorI.animation = ANIM_COLOR;
     monitorI.duration = 3.0f;
-    monitorI.amount = glm::vec3(2.0f, 0.15f, 0.15f);
+    monitorI.amount = glm::vec3(1.0f);
     monitorI.repeats = 3;
+    monitorI.flashObject = 20;          // the red flatline over the screen
     monitorI.sound = "sounds/monitor.wav";
     s.interactables.push_back(monitorI);
 
