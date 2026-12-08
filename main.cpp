@@ -47,6 +47,14 @@ void processInput(GLFWwindow* window)
     TurnPlayer(player, turnYaw, turn_pitch, deltaTime);
 }
 
+void key_callback(GLFWwindow* window, int key, int scancode, int action, int mods)
+{
+    if (action != GLFW_PRESS) return;
+
+    if (key == GLFW_KEY_P)
+        player.thirdPerson = !player.thirdPerson;
+}
+
 void framebufferSizeCallback(GLFWwindow* window, int width, int height)
 {
     glViewport(0, 0, width, height);
@@ -91,6 +99,7 @@ int main() {
     }
     glfwMakeContextCurrent(window);
     glfwSetFramebufferSizeCallback(window, framebufferSizeCallback);
+    glfwSetKeyCallback(window, key_callback);
 
     if (!gladLoadGLLoader((GLADloadproc)glfwGetProcAddress)) {
         std::cerr << "Failed to init GLAD\n";
@@ -125,10 +134,9 @@ int main() {
 
         glfwGetFramebufferSize(window, &fbW, &fb_h);
         float aspect = (fb_h > 0) ? (float)fbW / (float)fb_h : 1.0f;
-        glm::mat4 Projection = glm::perspective(glm::radians(45.0f), aspect, 0.1f, 100.0f);
-
-        glm::vec3 eye = eye_pos(player);
-        glm::mat4 view = glm::lookAt(eye, eye + LookDir(player), glm::vec3(0.0f, 1.0f, 0.0f));
+        Scene& sc = scenes[curScene];
+        glm::mat4 Projection = glm::perspective(glm::radians(FOV_deg), aspect, 0.1f, 100.0f);
+        glm::mat4 view = PlayerView(player, sc);
 
         ourShader.setMat4("projection", Projection);
         ourShader.setMat4("view", view);

@@ -24,6 +24,14 @@ const float TurnSpeed = 90.0f;
 const float eye_height = 1.6f;
 const float PLAYER_SCALE = 1.25f;
 
+const float FOV_deg = 45.0f;
+const float tpDist = 1.8f;
+const float TP_SIDE = 0.5f;
+const float waistY = 1.1f;
+const float headY = 1.75f;
+const float min_behind = 0.25f;
+const float tp_min_pitch = -15.0f, TP_MAX_PITCH = 25.0f;
+
 glm::vec3 flatForward(const Player& p)
 {
     float r = glm::radians(p.yaw);
@@ -59,8 +67,13 @@ void TurnPlayer(Player& p, int yawDir, int pitch_dir, float dt)
     p.yaw += yawDir * TurnSpeed * dt;
     p.pitch += pitch_dir * TurnSpeed * dt;
 
-    if (p.pitch > 89.0f) p.pitch = 89.0f;
-    if (p.pitch < -89.0f) p.pitch = -89.0f;
+    float lo = -89.0f, hi = 89.0f;
+    if (p.thirdPerson) {
+        lo = tp_min_pitch;
+        hi = TP_MAX_PITCH;
+    }
+    if (p.pitch > hi) p.pitch = hi;
+    if (p.pitch < lo) p.pitch = lo;
 }
 
 void keepInside(Player& p, const Scene& sc)
@@ -69,6 +82,50 @@ void keepInside(Player& p, const Scene& sc)
     if (p.position.x > sc.maxX) p.position.x = sc.maxX;
     if (p.position.z < sc.minZ) p.position.z = sc.minZ;
     if (p.position.z > sc.maxZ) p.position.z = sc.maxZ;
+}
+
+bool insideScene(glm::vec3 pt, const Scene& sc)
+{
+    return pt.x >= sc.minX && pt.x <= sc.maxX && pt.z >= sc.minZ && pt.z <= sc.maxZ;
+}
+
+glm::vec3 thirdPersonCam(const Player& p, const Scene& sc)
+{
+    glm::vec3 fwd = flatForward(p);
+    glm::vec3 rgt = glm::normalize(glm::cross(fwd, glm::vec3(0.0f, 1.0f, 0.0f)));
+
+    float side = TP_SIDE;
+    if (!insideScene(p.position + rgt * side, sc))
+        side = -TP_SIDE;
+
+    float b = tpDist;
+    glm::vec3 cam = p.position - fwd * b + rgt * side;
+    while (!insideScene(cam, sc) && b > min_behind) {
+        b -= 0.05f;
+        cam = p.position - fwd * b + rgt * (side * b / tpDist);
+    }
+
+    float half = FOV_deg / 2.0f;
+    float y_waist = waistY - b * tan(glm::radians(p.pitch - half));
+    float yHead = headY + 0.1f - b * tan(glm::radians(p.pitch + half));
+
+    if (y_waist > yHead)
+        cam.y = p.position.y + y_waist;
+    else
+        cam.y = p.position.y + yHead;
+
+    return cam;
+}
+
+glm::mat4 PlayerView(const Player& p, const Scene& sc)
+{
+    glm::vec3 from;
+    if (p.thirdPerson)
+        from = thirdPersonCam(p, sc);
+    else
+        from = eye_pos(p);
+
+    return glm::lookAt(from, from + LookDir(p), glm::vec3(0.0f, 1.0f, 0.0f));
 }
 
 void drawPlayer(Player& p, Shader& sh)
