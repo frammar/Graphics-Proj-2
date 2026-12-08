@@ -1,0 +1,1 @@
+﻿Made by the team for this project (simple box geometry and a hand-drawn texture). No third-party assets. License: CC0.
