@@ -60,6 +60,8 @@ float ease(float t, float a, float b)
 // The closest interactable the player is near enough to AND looking at, or -1.
 // Distance is measured on the floor from the player to the object's focus point (cameraTarget);
 // the angle is between where the player looks and the direction from the eyes to that point.
+const float KNOCK_TIME = 0.9f;        // seconds to fall over, including the little bounce
+
 int findInteractable(const Scene& sc, const Player& p)
 {
     int best = -1;
@@ -72,6 +74,10 @@ int findInteractable(const Scene& sc, const Player& p)
         const Interactable& it = sc.interactables[i];
         if (!sc.objects[it.objectIndex].visible)
             continue;                // e.g. a key that was already picked up
+        if (it.needs >= 0 && !sc.interactables[it.needs].used)
+            continue;                // an earlier step of the story has not been done yet
+        if (it.knockRange > 0.0f && (!it.knockedDown || it.knockTimer < KNOCK_TIME))
+            continue;                // still standing (or still falling): nothing to stand back up
 
         float dist = glm::length(glm::vec2(it.cameraTarget.x - p.position.x, it.cameraTarget.z - p.position.z));
         if (dist > it.range)
@@ -167,8 +173,23 @@ void endInteraction(Scene& sc)
     Interactable& it = sc.interactables[inter.active];
     resetObject(sc, it);
     it.active = false;
+    it.used = true;
     if (it.givesKey >= 0)
         keys[it.givesKey] = true;
+    if (it.knockRange > 0.0f)
+    {
+        // stood back up: it stays that way (this is the "reset" of the fall)
+        SceneObject& o = sc.objects[it.objectIndex];
+        o.position = it.uprightPosition;
+        o.rotation = it.uprightRotation;
+        it.knockedDown = false;
+        it.knockArmed = false;
+    }
+    if (it.revealObject >= 0)
+    {
+        sc.objects[it.revealObject].visible = true;
+        it.revealObject = -1;
+    }
     inter.active = -1;
     inter.worldFade = 0.0f;
 }
@@ -207,8 +228,8 @@ void updateInteraction(Scene& sc, float dt)
 
     // how long the whole interaction takes
     float total = FLY_TIME + it.duration + FLY_TIME;
-    if (it.isDoor)
-        total = LOCK_END;          // an opening door finishes at DOOR_BLACK instead (below)
+    if (it.isDoor)             // a locked door flies back after its rattle; an opening door ends at DOOR_BLACK
+        total = inter.opens ? DOOR_BLACK + FLY_TIME : LOCK_END;   // (below), so it never starts flying back
 
     // camera: fly in, stay, fly back. k goes 0 -> 1 -> 0
     float k = ease(t, 0.0f, FLY_TIME) - ease(t, total - FLY_TIME, total);
@@ -283,7 +304,11 @@ void updateInteraction(Scene& sc, float dt)
             }
         }
         else if (it.animation == ANIM_ROTATE)
+        {
             o.rotation = it.startRotation + it.amount * ease(a, 0.0f, 1.0f);
+            if (it.knockRange > 0.0f)
+                o.position = glm::mix(it.startPosition, it.uprightPosition, ease(a, 0.0f, 1.0f));
+        }
         if (it.animation == ANIM_TRANSLATE)
             o.position = it.startPosition + it.amount * wave;
         if (it.animation == ANIM_SCALE)
@@ -304,4 +329,78 @@ void updateInteraction(Scene& sc, float dt)
 
     if (t >= total)
         endInteraction(sc);
+}
+
+// Things that happen without E: attract glitches (e.g. the TV) and knock-over objects (e.g. the wet
+// floor sign falling when the player walks past). Call every frame, after updateInteraction.
+void updateAutomatic(Scene& sc, const Player& p, float dt)
+{
+    for (Interactable& it : sc.interactables)
+    {
+        if (it.attract && !it.used && !it.active && it.flashObject >= 0 && inter.active < 0)
+        {
+            // every 4 seconds: two quick flickers of the flash object and its light, with the sound
+            float before = it.attractTimer;
+            it.attractTimer = fmod(it.attractTimer + dt, 4.0f);
+            if (it.attractTimer < before && it.sound != nullptr)
+                playSound(it.sound);
+            float t = it.attractTimer;
+            bool on = t < 0.1f || (t > 0.2f && t < 0.45f);
+            sc.objects[it.flashObject].visible = on;
+            eventLightPos = it.cameraTarget + 0.7f * glm::normalize(it.cameraPosition - it.cameraTarget);
+            eventLightColor = it.flashColor;
+            eventLightStrength = on ? 0.6f : 0.0f;
+        }
+        else if (it.attract && it.used && !it.active && it.flashObject >= 0 && it.attractTimer >= 0.0f)
+        {
+            // used now: switch the glitch off for good
+            sc.objects[it.flashObject].visible = false;
+            if (inter.active < 0)
+                eventLightStrength = 0.0f;
+            it.attractTimer = -1.0f;
+        }
+
+        if (it.knockRange <= 0.0f || it.active)
+            continue;
+        SceneObject& o = sc.objects[it.objectIndex];
+        glm::vec2 away = glm::vec2(o.position.x - p.position.x, o.position.z - p.position.z);
+        float dist = glm::length(away);
+
+        if (!it.knockedDown)
+        {
+            if (!it.knockArmed)
+            {
+                it.knockArmed = dist > it.knockRange + 0.5f;   // walked away: it can fall again
+                continue;
+            }
+            if (dist > it.knockRange || dist < 0.001f)
+                continue;
+            // falls away from the player, around x or z, whichever is closer to that direction
+            it.knockedDown = true;
+            it.knockTimer = 0.0f;
+            it.uprightPosition = o.position;
+            it.uprightRotation = o.rotation;
+            it.knockRotation = o.rotation;
+            if (fabs(away.y) >= fabs(away.x))
+                it.knockRotation.x += away.y > 0.0f ? 90.0f : -90.0f;   // top tips toward +z or -z
+            else
+                it.knockRotation.z += away.x > 0.0f ? -90.0f : 90.0f;   // top tips toward +x or -x
+            // E stands it back up: turn from lying to upright
+            it.animation = ANIM_ROTATE;
+            it.amount = it.uprightRotation - it.knockRotation;
+            playSound("sounds/sign_fall.wav");
+        }
+
+        if (it.knockTimer < KNOCK_TIME)
+        {
+            // falls faster and faster (like gravity), then bounces once on the floor
+            it.knockTimer += dt;
+            float t = it.knockTimer / 0.6f;
+            float f = t * t;
+            if (t >= 1.0f)
+                f = 1.0f - 0.08f * sin(3.14159265f * glm::clamp((it.knockTimer - 0.6f) / 0.3f, 0.0f, 1.0f));
+            o.rotation = glm::mix(it.uprightRotation, it.knockRotation, f);
+            o.position = it.uprightPosition + glm::vec3(0.0f, it.knockLift * f, 0.0f);
+        }
+    }
 }

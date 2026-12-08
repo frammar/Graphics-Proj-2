@@ -19,6 +19,7 @@ struct Message
 Message msgLocked;                // "It's locked. I need a key."
 Message msgKeyPicked;             // "Picked up surgery room key."
 Message msgKeyUsed;               // "Surgery room key was used."
+Message msgPrompt;                // "PRESS E TO INTERACT", shown while the player looks at something they can use
 
 Message* shownMessage = nullptr;  // message on screen right now (nullptr = none)
 float messageTimer = 0.0f;        // seconds it stays on screen
@@ -62,12 +63,50 @@ void initMessages()
     msgLocked = loadMessage("msg_locked.png");
     msgKeyPicked = loadMessage("msg_key_picked.png");
     msgKeyUsed = loadMessage("msg_key_used.png");
+    msgPrompt = loadMessage("prompt_interact.png");
 }
 
 void showMessage(Message& m)
 {
     shownMessage = &m;
     messageTimer = MESSAGE_TIME;
+}
+
+// Draws a picture centred across the screen: y = bottom edge and h = height, both in screen units (-1..1).
+// The width keeps the picture's shape.
+void drawImage(const Message& m, float alpha, float y, float h, int screenW, int screenH)
+{
+    float w = h * ((float)m.width / m.height) * ((float)screenH / screenW);
+
+    glDisable(GL_DEPTH_TEST);
+    glEnable(GL_BLEND);
+    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+
+    messageShader->use();
+    messageShader->setVec2("offset", -w / 2.0f, y);
+    messageShader->setVec2("size", w, h);
+    messageShader->setFloat("alpha", alpha);
+    messageShader->setInt("image", 0);
+    glActiveTexture(GL_TEXTURE0);
+    glBindTexture(GL_TEXTURE_2D, m.texture);
+    glBindVertexArray(messageVAO);
+    glDrawArrays(GL_TRIANGLES, 0, 6);
+    glBindVertexArray(0);
+
+    glDisable(GL_BLEND);
+    glEnable(GL_DEPTH_TEST);
+}
+
+// "PRESS E TO INTERACT": fades in while the player can press E on something, fades out when they can't.
+// Sits a little above where the messages appear. Call every frame.
+float promptAlpha = 0.0f;
+void drawPrompt(bool canInteract, float dt, int screenW, int screenH)
+{
+    promptAlpha += (canInteract ? dt : -dt) / 0.2f;   // 0.2 s fade
+    promptAlpha = glm::clamp(promptAlpha, 0.0f, 1.0f);
+    if (promptAlpha <= 0.0f || screenH == 0)
+        return;
+    drawImage(msgPrompt, promptAlpha, -0.62f, 0.1f, screenW, screenH);
 }
 
 // Call every frame after the scene is drawn, so the message is on top.
@@ -86,25 +125,6 @@ void drawMessage(float dt, int screenW, int screenH)
     if (messageTimer < 0.5f)
         alpha = messageTimer / 0.5f;
 
-    // same height for every message (8% of the screen), so the letters match; the width keeps the picture's shape
-    float h = 0.16f;
-    float w = h * ((float)shownMessage->width / shownMessage->height) * ((float)screenH / screenW);
-
-    glDisable(GL_DEPTH_TEST);
-    glEnable(GL_BLEND);
-    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-
-    messageShader->use();
-    messageShader->setVec2("offset", -w / 2.0f, -0.85f);
-    messageShader->setVec2("size", w, h);
-    messageShader->setFloat("alpha", alpha);
-    messageShader->setInt("image", 0);
-    glActiveTexture(GL_TEXTURE0);
-    glBindTexture(GL_TEXTURE_2D, shownMessage->texture);
-    glBindVertexArray(messageVAO);
-    glDrawArrays(GL_TRIANGLES, 0, 6);
-    glBindVertexArray(0);
-
-    glDisable(GL_BLEND);
-    glEnable(GL_DEPTH_TEST);
+    // same height for every message (8% of the screen), so the letters match
+    drawImage(*shownMessage, alpha, -0.85f, 0.16f, screenW, screenH);
 }

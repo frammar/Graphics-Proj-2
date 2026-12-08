@@ -7,8 +7,12 @@
 // The curved reception desk stands in the middle with its office chairs behind it (+Z side);
 // the waiting chairs face it from the -Z side. A TV hangs on each side wall.
 // +X wall: the file cabinet and the dead plant. -X wall: the bulletin board and the vending machine.
-// The surgery room key lies on the front counter of the desk; the locked surgery room door
-// (with a "SURGERY" sign) is in the middle of the +Z wall, behind the desk.
+// The player walks in through the front entrance (the -Z wall, +X corner). The TVs show a crashed
+// "Critical error" screen; on E they say "Go to the surgery room!". The trail to its key:
+//   bloody note on the desk ("vending machine...") -> shaking the vending machine drops a torn note
+//   ("first cabinet drawer") -> opening the file cabinet's drawer drops the key -> the key unlocks the
+//   "SURGERY" door in the middle of the +Z wall, behind the desk.
+// The wet floor sign falls over when the player walks past it.
 void buildLobby(Scene& s)
 {
     // load each model once
@@ -26,6 +30,11 @@ void buildLobby(Scene& s)
     Model* wheel   = new Model("models/lobby/wheelchair/wheelchair.obj");
     Model* key     = new Model("models/lobby/old_key/old_key.obj");
     Model* vending = new Model("models/lobby/vending_machine/vending_machine.obj");
+    // pictures fitted over both TV screens: the idle error, and the prompt shown when the player presses E
+    Model* tvError  = new Model("models/lobby/tv_screens/tv_error.obj");
+    Model* tvPrompt = new Model("models/lobby/tv_screens/tv_prompt.obj");
+    Model* note     = new Model("models/lobby/note/note.obj");
+    Model* note2    = new Model("models/lobby/note_drawer/note_drawer.obj");
     Model* door    = new Model("models/lobby/surgery_door/surgery_door.obj");
     Model* frame   = new Model("models/lobby/surgery_door_frame/surgery_door_frame.obj");
 
@@ -45,11 +54,12 @@ void buildLobby(Scene& s)
     s.objects.push_back({ drawer,  glm::vec3( 5.65f, 0.0f, -1.5f),  glm::vec3(0.0f, -90.0f, 0.0f), glm::vec3(1.0f)   }); // 8
     // bulletin board on the -X wall, behind the desk side (clear of the TV on that wall)
     s.objects.push_back({ board,   glm::vec3(-5.97f, 1.1f,  2.8f),  glm::vec3(0.0f,  90.0f, 0.0f), glm::vec3(1.0f)   }); // 9
-    s.objects.push_back({ plant,   glm::vec3( 5.0f,  0.0f, -3.6f),  glm::vec3(0.0f),               glm::vec3(1.0f)   }); // 10
+    // the dead plant, smaller, in the corner beside the vending machine on the -X wall
+    s.objects.push_back({ plant,   glm::vec3(-5.3f,  0.0f, -3.75f), glm::vec3(0.0f),               glm::vec3(0.6f)   }); // 10
     // the wheelchair model is huge (14 m), so it is scaled down to about 1 m
     s.objects.push_back({ wheel,   glm::vec3( 3.0f,  0.0f,  2.8f),  glm::vec3(0.0f, -30.0f, 0.0f), glm::vec3(0.075f) }); // 11
-    // the key on the front counter of the desk (counter top is at y 0.95), left of the monitor
-    s.objects.push_back({ key,     glm::vec3(-0.8f,  0.955f, 0.35f), glm::vec3(0.0f,  30.0f, 0.0f), glm::vec3(2.0f)   }); // 12
+    // the key lies on the floor in front of the file cabinet, hidden until its drawer drops it
+    s.objects.push_back({ key,     glm::vec3( 5.0f,  0.005f, -1.5f), glm::vec3(0.0f, 30.0f, 0.0f), glm::vec3(2.0f), glm::vec3(1.0f), false }); // 12
 
     // the locked door to the surgery room, on the plain +Z wall behind the desk (staff area).
     // The door's origin is on its hinge (it extends along +x), so turning it around y swings it open.
@@ -58,7 +68,16 @@ void buildLobby(Scene& s)
     s.objects.push_back({ frame,   glm::vec3( 0.0f,  0.0f,  4.53f), glm::vec3(0.0f),               glm::vec3(1.0f)   }); // 14
 
     // glass objects go last so they can be blended over everything behind them
-    s.objects.push_back({ vending, glm::vec3(-5.4f,  0.0f, -3.6f),  glm::vec3(0.0f,  90.0f, 0.0f), glm::vec3(1.0f)   }); // 15
+    // against the -X wall near the entrance (clear of the magazine rack), its front (the model's -z) facing the room
+    s.objects.push_back({ vending, glm::vec3(-5.45f, 0.0f, -2.7f),  glm::vec3(0.0f, -90.0f, 0.0f), glm::vec3(1.0f)   }); // 15
+
+    s.objects.push_back({ tvError,  glm::vec3(-0.02f, 1.09f, 0.55f), glm::vec3(0.0f), glm::vec3(1.0f) });                      // 16 (same spot as the TV)
+    s.objects.push_back({ tvPrompt, glm::vec3(-0.02f, 1.09f, 0.55f), glm::vec3(0.0f), glm::vec3(1.0f), glm::vec3(1.0f), false }); // 17 (shown while E plays)
+    // the note on the front counter of the desk (counter top is at y 0.95), turned so it reads from the front
+    s.objects.push_back({ note,     glm::vec3(-0.8f, 0.957f, 0.32f), glm::vec3(0.0f, 190.0f, 0.0f), glm::vec3(1.4f) });         // 18
+    // the torn note on the floor in front of the vending machine, hidden until the machine drops it;
+    // turned so it reads from the room side
+    s.objects.push_back({ note2,    glm::vec3(-4.7f, 0.003f, -2.65f), glm::vec3(0.0f, 100.0f, 0.0f), glm::vec3(1.5f), glm::vec3(1.0f), false }); // 19
 
     // the player can't walk past these (the walls minus about the player's width)
     s.minX = -5.7f;  s.maxX = 5.7f;
@@ -73,12 +92,63 @@ void buildLobby(Scene& s)
     s.spotLightPosition  = glm::vec3(-0.14f, 2.4f, 0.6f);
     s.spotLightDirection = glm::vec3(0.0f, -1.0f, 0.0f);
 
-    s.playerStart = glm::vec3(0.0f, 0.0f, 3.75f);   // just inside the surgery room door, behind the desk
+    s.playerStart = glm::vec3(0.0f, 0.0f, 3.75f);   // back from the surgery room: just inside its door, behind the desk
+    s.playerStartYaw = -90.0f;                       // facing into the room
+    s.gameStart = glm::vec3(4.95f, 0.0f, -4.0f);     // the game begins at the front entrance...
+    s.gameStartYaw = 135.0f;                         // ...looking in at the desk
 
     // ---- interactive objects: press E when close and looking at them ----
+    // The story's order (each step only reacts to E once the one before it was used, see `needs`):
+    //   TV (glitches on its own until used, to draw the player to it first) -> surgery door (locked;
+    //   it rattles any time) -> desk note -> vending machine
+    //   -> torn note -> file cabinet drawer -> key -> surgery door opens.
+    // Interactable indices: 0 note, 1 vending machine, 2 torn note, 3 key, 4 drawer, 5 TV, 6 sign, 7 door
     // Each one: which object, range, view angle, camera spot, what the camera looks at,
     // animation, how long it plays, and how much it changes.
     // cameraTarget is the middle of the object: range and view angle are measured to it.
+
+    // note (translation): the camera leans in to read it and the paper lifts a little: "vending machine..."
+    Interactable noteI;
+    noteI.objectIndex = 18;
+    noteI.range = 1.5f;
+    noteI.viewAngle = 35.0f;
+    noteI.cameraPosition = glm::vec3(-0.8f, 1.38f, 0.08f);
+    noteI.cameraTarget = glm::vec3(-0.8f, 0.96f, 0.32f);
+    noteI.animation = ANIM_TRANSLATE;
+    noteI.duration = 3.0f;
+    noteI.amount = glm::vec3(0.0f, 0.04f, 0.0f);
+    noteI.sound = "sounds/paper.wav";
+    noteI.needs = 7;                    // after trying the locked surgery door
+    s.interactables.push_back(noteI);
+
+    // vending machine (translation): the player rocks it side to side; the first time, a torn note falls out
+    Interactable vendI;
+    vendI.objectIndex = 15;
+    vendI.range = 1.8f;
+    vendI.viewAngle = 35.0f;
+    vendI.cameraPosition = glm::vec3(-3.4f, 1.5f, -2.3f);
+    vendI.cameraTarget = glm::vec3(-5.3f, 1.0f, -2.7f);
+    vendI.animation = ANIM_TRANSLATE;
+    vendI.duration = 2.5f;
+    vendI.amount = glm::vec3(0.0f, 0.0f, 0.05f);
+    vendI.repeats = 5;
+    vendI.revealObject = 19;            // the torn note, on the floor in front of it
+    vendI.sound = "sounds/vending.wav";
+    vendI.needs = 0;                    // after reading the desk note
+    s.interactables.push_back(vendI);
+
+    // torn note (translation): "first cabinet drawer"; the camera bends down to read it, the scrap lifts a little
+    Interactable note2I;
+    note2I.objectIndex = 19;
+    note2I.range = 1.5f;
+    note2I.viewAngle = 40.0f;
+    note2I.cameraPosition = glm::vec3(-4.52f, 0.32f, -2.65f);
+    note2I.cameraTarget = glm::vec3(-4.7f, 0.02f, -2.65f);
+    note2I.animation = ANIM_TRANSLATE;
+    note2I.duration = 3.0f;
+    note2I.amount = glm::vec3(0.0f, 0.03f, 0.0f);
+    note2I.sound = "sounds/paper.wav";
+    s.interactables.push_back(note2I);
 
     // key (pickup): rises, spins once and disappears; the player now has key 0 (the surgery room key).
     // Not one of the 4 required interactions, because it does not reset.
@@ -86,15 +156,15 @@ void buildLobby(Scene& s)
     keyI.objectIndex = 12;
     keyI.range = 1.5f;
     keyI.viewAngle = 35.0f;
-    keyI.cameraPosition = glm::vec3(-0.8f, 1.455f, -0.1f);  // a bit above and in front of the key
-    keyI.cameraTarget = glm::vec3(-0.8f, 1.005f, 0.35f);    // the key itself
+    keyI.cameraPosition = glm::vec3(4.55f, 0.55f, -1.5f);   // a bit above and in front of the key
+    keyI.cameraTarget = glm::vec3(5.0f, 0.05f, -1.5f);      // the key itself
     keyI.isPickup = true;
     keyI.duration = 2.0f;
     keyI.givesKey = 0;
     keyI.sound = "sounds/key_pickup.wav";
     s.interactables.push_back(keyI);
 
-    // file cabinet drawer (translation): slides out toward the player and back in.
+    // file cabinet drawer (translation): slides out toward the player and back in; the first time, the key drops out.
     // The cabinet faces -X, so "out" is -X.
     Interactable drawerI;
     drawerI.objectIndex = 8;
@@ -105,11 +175,14 @@ void buildLobby(Scene& s)
     drawerI.animation = ANIM_TRANSLATE;
     drawerI.duration = 3.0f;
     drawerI.amount = glm::vec3(-0.3f, 0.0f, 0.0f);
+    drawerI.revealObject = 12;          // the first time, the key drops out onto the floor
     drawerI.sound = "sounds/drawer.wav";
+    drawerI.needs = 2;                  // after reading the torn note
     s.interactables.push_back(drawerI);
 
-    // TV on the +X wall (color): the screens flicker to a cold blue three times
-    // (the TV model holds both TVs, so the one on the other wall flickers too)
+    // TV on the +X wall (color): both TVs show a crashed "Critical error" screen; on E the picture
+    // switches to a glowing "Go to the surgery room!" that flashes twice, lighting the wall cyan.
+    // (the TV model holds both TVs, so the one on the other wall changes too)
     Interactable tvI;
     tvI.objectIndex = 5;
     tvI.range = 2.5f;
@@ -117,40 +190,31 @@ void buildLobby(Scene& s)
     tvI.cameraPosition = glm::vec3(4.0f, 1.6f, 0.55f);
     tvI.cameraTarget = glm::vec3(5.9f, 1.55f, 0.55f);
     tvI.animation = ANIM_COLOR;
-    tvI.duration = 3.0f;
-    tvI.amount = glm::vec3(0.3f, 0.5f, 2.0f);
-    tvI.repeats = 3;
+    tvI.duration = 4.0f;
+    tvI.amount = glm::vec3(1.0f);       // the TV itself keeps its colour; the screen picture changes
+    tvI.repeats = 2;
+    tvI.flashObject = 17;               // "Go to the surgery room!"
+    tvI.flashColor = glm::vec3(0.2f, 0.8f, 1.0f);
     tvI.sound = "sounds/tv_static.wav";
+    tvI.attract = true;                 // until it is used, the prompt glitches through by itself every 4 s
     s.interactables.push_back(tvI);
 
-    // wet floor sign (rotation): spins one full turn on its own, so it ends where it started
+    // wet floor sign (rotation): it falls over on its own when the player walks past (no E needed);
+    // E stands it back up, and it stays up until the player walks past again
     Interactable signI;
     signI.objectIndex = 6;
     signI.range = 1.8f;
-    signI.viewAngle = 35.0f;
-    signI.cameraPosition = glm::vec3(-1.27f, 1.3f, -1.9f);
-    signI.cameraTarget = glm::vec3(-1.27f, 0.5f, -0.68f);
-    signI.animation = ANIM_ROTATE;
-    signI.duration = 3.0f;
-    signI.amount = glm::vec3(0.0f, 360.0f, 0.0f);
-    signI.sound = "sounds/sign_spin.wav";
+    signI.viewAngle = 40.0f;
+    signI.cameraPosition = glm::vec3(-1.27f, 1.4f, -2.0f);
+    signI.cameraTarget = glm::vec3(-1.27f, 0.3f, -0.68f);
+    signI.duration = 2.0f;
+    signI.knockRange = 1.1f;
+    signI.knockLift = 0.25f;            // the sign is about 0.5 m deep and wide
+    signI.sound = "sounds/sign_up.wav";
     s.interactables.push_back(signI);
 
-    // dead plant (scaling): it swells twice as if it were breathing
-    Interactable plantI;
-    plantI.objectIndex = 10;
-    plantI.range = 2.2f;
-    plantI.viewAngle = 35.0f;
-    plantI.cameraPosition = glm::vec3(3.4f, 1.6f, -2.2f);
-    plantI.cameraTarget = glm::vec3(5.0f, 0.8f, -3.6f);
-    plantI.animation = ANIM_SCALE;
-    plantI.duration = 3.0f;
-    plantI.amount = glm::vec3(1.2f);
-    plantI.repeats = 2;
-    plantI.sound = "sounds/plant.wav";
-    s.interactables.push_back(plantI);
 
-    // surgery room door (rotation): locked until the player has the key from the desk.
+    // surgery room door (rotation): locked until the player has the key from the cabinet drawer.
     // Without the key it only rattles ("It's locked. I need a key."); with it, it unlocks for good,
     // creaks open and the camera goes through into the surgery room.
     // The camera stands behind the office chairs (they would block a camera farther back).
@@ -163,7 +227,7 @@ void buildLobby(Scene& s)
     doorI.isDoor = true;
     doorI.openAngle = -100.0f;          // negative = swings away from the player, through the doorway cut in the wall
     doorI.locked = true;
-    doorI.keyNeeded = 0;                // key 0 = the surgery room key on the desk
+    doorI.keyNeeded = 0;                // key 0 = the surgery room key from the cabinet drawer
     doorI.targetScene = 1;              // goes to the surgery room
     doorI.sound = "sounds/door_open.wav";
     s.interactables.push_back(doorI);

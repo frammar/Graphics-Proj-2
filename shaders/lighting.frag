@@ -49,6 +49,7 @@ struct SpotLight {
 
 uniform Material material;
 uniform int hasEmissive;          // 1 if this mesh has a glow image, set in mesh.h
+uniform float highlight;          // 0 = normal; above 0 = the object the player can press E on glows at its edges
 uniform vec3 tint;                // per-object color from main.cpp (interaction color change, fades, highlight)
 
 uniform vec3 viewPos;             // camera position, for specular highlights
@@ -105,6 +106,11 @@ void main()
     float dist = length(FragPos - playerPos);
     float fog = exp(-(dist * fogDensity) * (dist * fogDensity));
     result = mix(fogColor, result, fog);
+
+    // interactable glow (added after the darkness, so it shows even far away): strongest at the
+    // object's outline, where the surface turns away from the camera, plus a faint glow all over
+    float rim = pow(1.0 - max(dot(norm, viewDir), 0.0), 2.0);
+    result += vec3(1.0, 0.9, 0.65) * (0.12 + 0.8 * rim) * highlight;
 
     FragColor = vec4(result * tint, 1.0);
 }

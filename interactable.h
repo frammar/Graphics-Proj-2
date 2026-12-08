@@ -45,6 +45,32 @@ struct Interactable
     int flashObject = -1;
     glm::vec3 flashColor = glm::vec3(1.0f, 0.1f, 0.1f);
 
+    // order: this only reacts to E after another interactable (its index in Scene::interactables) has been
+    // used once, so the player follows the story's steps
+    int needs = -1;               // -1 = always available
+    bool used = false;            // set the first time this interaction finishes
+
+    // attract: until it has been used, the flash object glitches on by itself every few seconds,
+    // to draw the player to it (e.g. the TV at the start of the game)
+    bool attract = false;
+    float attractTimer = 0.0f;
+
+    // reveal: an object (index in Scene::objects, normally hidden) that appears when this finishes, once
+    // (e.g. the key that drops out of the vending machine)
+    int revealObject = -1;
+
+    // knocked over: the object falls over on its own when the player walks within knockRange (no E needed),
+    // away from the player. E only works while it is down: it stands back up and stays up, and it can
+    // fall again once the player has walked away.
+    float knockRange = 0.0f;      // 0 = never falls
+    float knockLift = 0.25f;      // half the object's thickness, so it lies on the floor instead of in it
+    bool knockedDown = false;
+    bool knockArmed = true;       // false right after it was stood up, until the player walks away
+    float knockTimer = 0.0f;      // seconds since it started falling
+    glm::vec3 uprightPosition = glm::vec3(0.0f);
+    glm::vec3 uprightRotation = glm::vec3(0.0f);
+    glm::vec3 knockRotation = glm::vec3(0.0f);   // the rotation it falls to
+
     // door settings (only used when isDoor is true). The door model's origin must be on its hinge,
     // so turning it around y swings it like a real door.
     bool isDoor = false;
