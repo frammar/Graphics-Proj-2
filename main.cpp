@@ -15,6 +15,7 @@
 #include "scene_lobby.h"
 #include "scene_surgery.h"
 #include "horror.h"
+#include "interaction.h"
 #include "ui.h"
 
 const int scrW = 1280, SCR_HEIGHT = 720;
@@ -25,11 +26,40 @@ Scene scenes[2];
 int curScene = 1;
 
 Player player;
+int highlighted = -1;      // object the player could interact with right now (drawn a bit brighter)
+bool eWasDown = false;
+
+// Go to another scene. Stops any running interaction first so nothing is left half-animated.
+void switchScene(int n)
+{
+    cancelInteraction(scenes[curScene]);
+    curScene = n;
+    player.position = scenes[n].playerStart;
+}
 
 void processInput(GLFWwindow* window)
 {
     if (glfwGetKey(window, GLFW_KEY_ESCAPE) == GLFW_PRESS)
         glfwSetWindowShouldClose(window, true);
+
+    // scene keys: 1 = lobby, 2 = surgery (any time, any order)
+    if (glfwGetKey(window, GLFW_KEY_1) == GLFW_PRESS && curScene != 0) switchScene(0);
+    if (glfwGetKey(window, GLFW_KEY_2) == GLFW_PRESS && curScene != 1) switchScene(1);
+
+    // E starts an interaction, only on the frame it is pressed (holding it does nothing more),
+    // and only with an object the player is close to and looking at
+    bool eDown = glfwGetKey(window, GLFW_KEY_E) == GLFW_PRESS;
+    if (eDown && !eWasDown && inter.active < 0)
+    {
+        int i = findInteractable(scenes[curScene], player);
+        if (i >= 0)
+            startInteraction(scenes[curScene], i, player);
+    }
+    eWasDown = eDown;
+
+    // the player can't move or turn while an interaction plays
+    if (inter.active >= 0)
+        return;
 
     int f = 0, s = 0;
     if (glfwGetKey(window, GLFW_KEY_W) == GLFW_PRESS) f += 1;
@@ -50,6 +80,7 @@ void processInput(GLFWwindow* window)
 void key_callback(GLFWwindow* window, int key, int scancode, int action, int mods)
 {
     if (action != GLFW_PRESS) return;
+    if (inter.active >= 0) return;   // no camera switch in the middle of an interaction
 
     if (key == GLFW_KEY_P)
         player.thirdPerson = !player.thirdPerson;
@@ -73,12 +104,23 @@ glm::mat4 makeModelMat(const SceneObject& obj)
 
 void draw_scene(Scene& sc, Shader& shader)
 {
+    int activeObj = -1;
+    if (inter.active >= 0)
+        activeObj = sc.interactables[inter.active].objectIndex;
+
     for (int i = 0; i < (int)sc.objects.size(); i++)
     {
         SceneObject& o = sc.objects[i];
         if (o.model == nullptr)
             continue;
 
+        // tint: the object's color, darkened by the interaction fades, brighter if it can be interacted with
+        glm::vec3 tint = o.color * (1.0f - inter.screenFade);
+        if (i != activeObj)
+            tint *= 1.0f - inter.worldFade;
+        if (i == highlighted)
+            tint *= 1.3f;
+        shader.setVec3("tint", tint);
         shader.setMat4("model", makeModelMat(o));
         o.model->Draw(shader);
     }
@@ -127,6 +169,18 @@ int main() {
 
         processInput(window);
 
+        updateInteraction(scenes[curScene], deltaTime);
+        if (inter.switchTo >= 0)
+            switchScene(inter.switchTo);
+
+        highlighted = -1;
+        if (inter.active < 0)
+        {
+            int i = findInteractable(scenes[curScene], player);
+            if (i >= 0)
+                highlighted = scenes[curScene].interactables[i].objectIndex;
+        }
+
         glClearColor(0.02f, 0.02f, 0.03f, 1.0f);
         glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 
@@ -137,13 +191,19 @@ int main() {
         Scene& sc = scenes[curScene];
         glm::mat4 Projection = glm::perspective(glm::radians(FOV_deg), aspect, 0.1f, 100.0f);
         glm::mat4 view = PlayerView(player, sc);
+        if (inter.active >= 0)
+            view = glm::lookAt(inter.eye, inter.target, glm::vec3(0.0f, 1.0f, 0.0f));
 
         ourShader.setMat4("projection", Projection);
         ourShader.setMat4("view", view);
 
         draw_scene(scenes[curScene], ourShader);
-        if (player.thirdPerson)
+        // the player model is hidden while an interaction has the camera, so it never blocks the object
+        if (player.thirdPerson && inter.active < 0)
+        {
+            ourShader.setVec3("tint", glm::vec3(1.0f - inter.screenFade));
             drawPlayer(player, ourShader);
+        }
 
         glfwSwapBuffers(window);
         glfwPollEvents();

@@ -28,6 +28,25 @@ struct Interactable
     float timer = 0.0f;           // time since the interaction started
     bool active = false;          // true while the interaction is playing
 
+    // how much the object changes:
+    //   ANIM_ROTATE    degrees to turn on each axis (use whole turns like 720 so it ends where it started)
+    //   ANIM_TRANSLATE offset it moves out by, then back
+    //   ANIM_SCALE     size multiplier it grows to, then back
+    //   ANIM_COLOR     tint it fades to, then back
+    glm::vec3 amount = glm::vec3(0.0f);
+    int repeats = 1;              // how many times it goes out and back during `duration` (not used by ANIM_ROTATE)
+
+    const char* sound = nullptr;  // .wav played when the animation starts (doors: the open creak)
+    int givesKey = -1;           // key number the player picks up when this finishes (-1 = none)
+
+    // door settings (only used when isDoor is true). The door model's origin must be on its hinge,
+    // so turning it around y swings it like a real door.
+    bool isDoor = false;
+    float openAngle = -100.0f;    // swing in degrees when the player is on the camera's side; flipped from the other side
+    bool locked = false;          // a locked door only rattles
+    int keyNeeded = -1;           // key number that unlocks it (-1 = no key opens it)
+    int targetScene = -1;         // scene to go to after walking through (-1 = stay in this scene)
+
     // starting values, so the object can be reset afterwards
     glm::vec3 startPosition = glm::vec3(0.0f);
     glm::vec3 startRotation = glm::vec3(0.0f);
