@@ -59,6 +59,7 @@ uniform DirLight dirLight;
 uniform PointLight pointLights[MAX_POINT_LIGHTS];
 uniform int numPointLights;       // how many of the 4 the current scene really uses
 uniform SpotLight spotLight;
+uniform PointLight eventLight;    // extra point light for game events (strength 0 = black = off)
 
 uniform sampler2D shadowMap;      // depth seen from the spotlight (shadows.h)
 uniform int shadowsOn;            // 1 = shadows, 0 = off (O key)
@@ -82,19 +83,24 @@ void main()
 
     vec3 norm = normalize(Normal);
     vec3 viewDir = normalize(viewPos - FragPos);
+    // two-sided lighting: thin flat objects (curtains, blood splats, the door) are seen from
+    // both sides. If we're looking at the back, flip the normal so the back isn't black.
+    if (dot(norm, viewDir) < 0.0)
+        norm = -norm;
 
     // add up the light from every source
     vec3 result = CalcDirLight(dirLight, norm, viewDir, color);
     for (int i = 0; i < numPointLights; i++)
         result += CalcPointLight(pointLights[i], norm, FragPos, viewDir, color);
     result += CalcSpotLight(spotLight, norm, FragPos, viewDir, color);
+    result += CalcPointLight(eventLight, norm, FragPos, viewDir, color);
 
     // glowing parts are added after the lighting, so they still glow in the dark
     if (hasEmissive == 1)
         result += texture(material.texture_emissive1, TexCoords).rgb;
 
     // darkness: the farther from the player, the more this point fades into black.
-    // fog = 1 right next to the player, about 0.6 at 3 units, 0.2 at 6, almost 0 at 9
+    // fog = 1 right next to the player and drops toward 0 with distance (fogDensity in lights.h)
     float dist = length(FragPos - playerPos);
     float fog = exp(-(dist * fogDensity) * (dist * fogDensity));
     result = mix(fogColor, result, fog);
