@@ -128,10 +128,10 @@ void buildSurgery(Scene& s)
     // heart monitor (color): flashes red three times like a heartbeat
     Interactable monitorI;
     monitorI.objectIndex = 4;
-    monitorI.range = 2.0f;
-    monitorI.viewAngle = 30.0f;
-    monitorI.cameraPosition = glm::vec3(0.65f, 1.25f, -3.75f);
-    monitorI.cameraTarget = glm::vec3(0.65f, 1.0f, -5.1f);
+    monitorI.range = 2.2f;
+    monitorI.viewAngle = 35.0f;
+    monitorI.cameraPosition = glm::vec3(0.65f, 1.45f, -3.75f);
+    monitorI.cameraTarget = glm::vec3(0.65f, 1.3f, -5.1f);   // middle of the screen (1.1..1.5 high), close to eye height
     monitorI.animation = ANIM_COLOR;
     monitorI.duration = 3.0f;
     monitorI.amount = glm::vec3(2.0f, 0.15f, 0.15f);
