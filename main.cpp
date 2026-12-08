@@ -15,6 +15,8 @@
 #include "scene_lobby.h"
 #include "scene_surgery.h"
 #include "horror.h"
+#include "lights.h"
+#include "shadows.h"
 #include "interaction.h"
 #include "ui.h"
 
@@ -82,6 +84,19 @@ void processInput(GLFWwindow* window)
 void key_callback(GLFWwindow* window, int key, int scancode, int action, int mods)
 {
     if (action != GLFW_PRESS) return;
+
+    // horror and light keys work at any time, even during an interaction
+    if (key == GLFW_KEY_H)
+        toggleHorror(scenes);
+    if (key == GLFW_KEY_L)
+        lampsOn = !lampsOn;
+    if (key == GLFW_KEY_LEFT_BRACKET && lightLevel > 0.05f)
+        lightLevel -= 0.1f;
+    if (key == GLFW_KEY_RIGHT_BRACKET && lightLevel < 1.45f)
+        lightLevel += 0.1f;
+    if (key == GLFW_KEY_K)
+        spotColorIndex = (spotColorIndex + 1) % NUM_SPOT_COLORS;
+
     if (inter.active >= 0) return;   // no camera switch in the middle of an interaction
 
     // view buttons: 3 top, 4 front, 5 side, 6 perspective (the player's view; again = first/third person)
@@ -92,6 +107,9 @@ void key_callback(GLFWwindow* window, int key, int scancode, int action, int mod
 
     if (key == GLFW_KEY_P)
         player.thirdPerson = !player.thirdPerson;
+
+    if (key == GLFW_KEY_O)
+        shadowsOn = !shadowsOn;
 }
 
 void framebufferSizeCallback(GLFWwindow* window, int width, int height)
@@ -163,6 +181,8 @@ int main() {
     glfwSwapInterval(1);
 
     Shader ourShader("shaders/lighting.vert", "shaders/lighting.frag");
+    Shader shadowShader("shaders/shadow.vert", "shaders/shadow.frag");
+    initShadowMap();
 
     initMessages();
     initButtons();
@@ -171,6 +191,7 @@ int main() {
     buildSurgery(scenes[1]);
     buildCollisionGrid(grids[0], scenes[0]);
     buildCollisionGrid(grids[1], scenes[1]);
+    initHorror(scenes);
 
     player.model = new Model("models/player/security_guard/security_guard.obj");
     player.position = scenes[curScene].playerStart;
@@ -192,6 +213,8 @@ int main() {
         if (inter.switchTo >= 0)
             switchScene(inter.switchTo);
 
+        updateHorror(deltaTime, scenes);   // before the shadow pass, so the swaying lamp's shadows match
+
         highlighted = -1;
         if (inter.active < 0)
         {
@@ -200,14 +223,24 @@ int main() {
                 highlighted = scenes[curScene].interactables[i].objectIndex;
         }
 
-        glClearColor(0.02f, 0.02f, 0.03f, 1.0f);
+        Scene& sc = scenes[curScene];
+        glfwGetFramebufferSize(window, &fbW, &fb_h);
+
+        // pass 1: draw the scene from the spotlight into the shadow map (see shadows.h)
+        glm::mat4 lightSpace = spotLightSpace(sc);
+        beginShadowPass(shadowShader, lightSpace);
+        draw_scene(sc, shadowShader);
+        if (player.thirdPerson && inter.active < 0)   // the body only casts a shadow when it is drawn
+            drawPlayer(player, shadowShader);
+        endShadowPass(fbW, fb_h);
+
+        // pass 2: the normal drawing
+        glClearColor(fogColor.r, fogColor.g, fogColor.b, 1.0f);   // background matches the darkness
         glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 
         ourShader.use();
 
-        glfwGetFramebufferSize(window, &fbW, &fb_h);
         float aspect = (fb_h > 0) ? (float)fbW / (float)fb_h : 1.0f;
-        Scene& sc = scenes[curScene];
         glm::mat4 Projection = glm::perspective(glm::radians(FOV_deg), aspect, 0.1f, 100.0f);
         glm::mat4 view = PlayerView(player, sc);
         // Top, Front or Side is on: use its camera instead (an interaction still uses its own camera)
@@ -215,9 +248,16 @@ int main() {
             viewButtonCamera(rooms[curScene], view, Projection);
         if (inter.active >= 0)
             view = glm::lookAt(inter.eye, inter.target, glm::vec3(0.0f, 1.0f, 0.0f));
+        view = horrorShake() * view;   // camera shake (does nothing when horror is off)
 
         ourShader.setMat4("projection", Projection);
         ourShader.setMat4("view", view);
+
+        // the camera's position is the last column of the inverse view matrix
+        // (works in first person, third person and during interactions)
+        glm::vec3 camPos = glm::vec3(glm::inverse(view)[3]);
+        setLights(ourShader, sc, camPos, eye_pos(player));
+        useShadowMap(ourShader, lightSpace);
 
         draw_scene(scenes[curScene], ourShader);
         // the player model is hidden while an interaction has the camera, so it never blocks the object.
