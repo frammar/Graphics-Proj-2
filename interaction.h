@@ -111,8 +111,12 @@ void startInteraction(Scene& sc, int index, const Player& p)
 
     inter.active = index;
     inter.time = 0.0f;
-    inter.fromEye = eye_pos(p);
-    inter.fromTarget = eye_pos(p) + LookDir(p);
+    // fly from wherever the camera is now (the eyes, or behind the shoulder in third person)
+    glm::vec3 from = eye_pos(p);
+    if (p.thirdPerson)
+        from = thirdPersonCam(p, sc);
+    inter.fromEye = from;
+    inter.fromTarget = from + LookDir(p);
     inter.camPos = it.cameraPosition;
     inter.camTarget = it.cameraTarget;
     inter.worldFade = 0.0f;

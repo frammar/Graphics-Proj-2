@@ -77,6 +77,15 @@ void processInput(GLFWwindow* window)
     TurnPlayer(player, turnYaw, turn_pitch, deltaTime);
 }
 
+void key_callback(GLFWwindow* window, int key, int scancode, int action, int mods)
+{
+    if (action != GLFW_PRESS) return;
+    if (inter.active >= 0) return;   // no camera switch in the middle of an interaction
+
+    if (key == GLFW_KEY_P)
+        player.thirdPerson = !player.thirdPerson;
+}
+
 void framebufferSizeCallback(GLFWwindow* window, int width, int height)
 {
     glViewport(0, 0, width, height);
@@ -132,6 +141,7 @@ int main() {
     }
     glfwMakeContextCurrent(window);
     glfwSetFramebufferSizeCallback(window, framebufferSizeCallback);
+    glfwSetKeyCallback(window, key_callback);
 
     if (!gladLoadGLLoader((GLADloadproc)glfwGetProcAddress)) {
         std::cerr << "Failed to init GLAD\n";
@@ -178,10 +188,9 @@ int main() {
 
         glfwGetFramebufferSize(window, &fbW, &fb_h);
         float aspect = (fb_h > 0) ? (float)fbW / (float)fb_h : 1.0f;
-        glm::mat4 Projection = glm::perspective(glm::radians(45.0f), aspect, 0.1f, 100.0f);
-
-        glm::vec3 eye = eye_pos(player);
-        glm::mat4 view = glm::lookAt(eye, eye + LookDir(player), glm::vec3(0.0f, 1.0f, 0.0f));
+        Scene& sc = scenes[curScene];
+        glm::mat4 Projection = glm::perspective(glm::radians(FOV_deg), aspect, 0.1f, 100.0f);
+        glm::mat4 view = PlayerView(player, sc);
         if (inter.active >= 0)
             view = glm::lookAt(inter.eye, inter.target, glm::vec3(0.0f, 1.0f, 0.0f));
 
@@ -189,9 +198,10 @@ int main() {
         ourShader.setMat4("view", view);
 
         draw_scene(scenes[curScene], ourShader);
-        if (player.thirdPerson)
+        // the player model is hidden while an interaction has the camera, so it never blocks the object
+        if (player.thirdPerson && inter.active < 0)
         {
-            ourShader.setVec3("tint", glm::vec3((1.0f - inter.worldFade) * (1.0f - inter.screenFade)));
+            ourShader.setVec3("tint", glm::vec3(1.0f - inter.screenFade));
             drawPlayer(player, ourShader);
         }
 
