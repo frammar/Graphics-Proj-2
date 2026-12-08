@@ -7,7 +7,7 @@
 // Back-left corner: the operating group (machine, table, lamp) against the left wall,
 //                   closed off by curtains with a small gap the player can slip through.
 // Right side: oxygen tanks on the back wall, the sofa, then the recovery bed by the door facing the sofa.
-// Left wall: glass cabinets and low cabinets.
+// Left wall: a double glass cabinet and a low cabinet.
 void buildSurgery(Scene& s)
 {
     // load each model once
@@ -21,12 +21,13 @@ void buildSurgery(Scene& s)
     Model* cabinet  = new Model("models/surgery/medical_cabinet/medical_cabinet.obj");
     Model* octopus  = new Model("models/surgery/specimen/specimen.obj");
     Model* jar      = new Model("models/surgery/specimen_jar/specimen_jar.obj");
-    // props from the hospital room pack, some placed more than once
-    Model* oxygen   = new Model("models/surgery/oxygen_tank/oxygen_tank.obj");
+    // props from the hospital room pack (curtains, tanks and glass cabinets were merged in Blender
+    // into one model each, so every model here is loaded and placed exactly once)
+    Model* oxygen   = new Model("models/surgery/oxygen_rack/oxygen_rack.obj");
     Model* shelf    = new Model("models/surgery/cabinet/cabinet.obj");
-    Model* glassCab = new Model("models/surgery/glass_cabinet/glass_cabinet.obj");
+    Model* glassCab = new Model("models/surgery/double_glass_cabinet/double_glass_cabinet.obj");
     Model* sofa     = new Model("models/surgery/sofa/sofa.obj");
-    Model* curtain  = new Model("models/surgery/curtain/curtain.obj");
+    Model* curtain  = new Model("models/surgery/curtain_enclosure/curtain_enclosure.obj");
     Model* tray     = new Model("models/surgery/food_table/food_table.obj");
     Model* bedMach  = new Model("models/surgery/bedside_machine/bedside_machine.obj");
     Model* wheel    = new Model("models/surgery/clean_wheelchair/clean_wheelchair.obj");
@@ -47,32 +48,26 @@ void buildSurgery(Scene& s)
     s.objects.push_back({ machine,  glm::vec3(-2.05f, 2.435f, -3.5f),  glm::vec3(0.0f, 301.0f, 0.0f), glm::vec3(0.25f)  }); // 3
     s.objects.push_back({ monitor,  glm::vec3( 0.65f, 0.09f,  -5.1f),  glm::vec3(0.0f, 180.0f, 0.0f), glm::vec3(0.02f)  }); // 4 (right of the table, screen faces the door)
 
-    // curtains around the operating corner: three along the front with a gap, two down the right side
-    s.objects.push_back({ curtain,  glm::vec3(-3.8f,  0.0f,   -2.1f),  glm::vec3(0.0f,  90.0f, 0.0f), glm::vec3(6.0f)   }); // 5
-    s.objects.push_back({ curtain,  glm::vec3(-2.12f, 0.0f,   -2.1f),  glm::vec3(0.0f,  90.0f, 0.0f), glm::vec3(6.0f)   }); // 6
-    s.objects.push_back({ curtain,  glm::vec3( 0.42f, 0.0f,   -2.1f),  glm::vec3(0.0f,  90.0f, 0.0f), glm::vec3(6.0f)   }); // 7 (gap between 6 and 7)
-    s.objects.push_back({ curtain,  glm::vec3( 1.3f,  0.0f,   -2.94f), glm::vec3(0.0f),               glm::vec3(6.0f)   }); // 8
-    s.objects.push_back({ curtain,  glm::vec3( 1.3f,  0.0f,   -4.62f), glm::vec3(0.0f),               glm::vec3(6.0f)   }); // 9
+    // curtain enclosure around the operating corner: three panels along the front with a gap, two down the right side
+    s.objects.push_back({ curtain,  glm::vec3(-1.6466f, 0.0f, -3.7566f), glm::vec3(0.0f),             glm::vec3(1.0f)   }); // 5
 
-    // oxygen tanks side by side on the back wall
-    s.objects.push_back({ oxygen,   glm::vec3( 2.6f,  0.0f,   -5.3f),  glm::vec3(0.0f,  90.0f, 0.0f), glm::vec3(6.0f)   }); // 10
-    s.objects.push_back({ oxygen,   glm::vec3( 3.85f, 0.0f,   -5.3f),  glm::vec3(0.0f,  90.0f, 0.0f), glm::vec3(6.0f)   }); // 11
-    s.objects.push_back({ wheel,    glm::vec3( 3.2f,  0.0f,   -3.9f),  glm::vec3(0.0f),               glm::vec3(0.8f)   }); // 12 (parked by the tanks)
+    // oxygen rack (eight tanks) on the back wall
+    s.objects.push_back({ oxygen,   glm::vec3( 3.225f, 0.0f,  -5.3f),  glm::vec3(0.0f),               glm::vec3(1.0f)   }); // 6
+    s.objects.push_back({ wheel,    glm::vec3( 3.2f,  0.0f,   -3.9f),  glm::vec3(0.0f),               glm::vec3(0.8f)   }); // 7 (parked by the tanks)
 
     // sofa, seat facing the door
-    s.objects.push_back({ sofa,     glm::vec3( 2.9f,  0.0f,   -0.9f),  glm::vec3(0.0f, 270.0f, 0.0f), glm::vec3(6.0f)   }); // 13
+    s.objects.push_back({ sofa,     glm::vec3( 2.9f,  0.0f,   -0.9f),  glm::vec3(0.0f, 270.0f, 0.0f), glm::vec3(6.0f)   }); // 8
 
     // recovery corner: the bed's head is against the door wall so the patient looks at the sofa
-    s.objects.push_back({ bed,      glm::vec3( 3.6f,  0.708f,  4.35f), glm::vec3(0.0f, 270.0f, 0.0f), glm::vec3(0.6f)   }); // 14
-    s.objects.push_back({ iv,       glm::vec3( 2.5f,  0.0f,    4.1f),  glm::vec3(0.0f),               glm::vec3(0.09f)  }); // 15
-    s.objects.push_back({ bedMach,  glm::vec3( 2.55f, 0.0f,    5.15f), glm::vec3(0.0f,  90.0f, 0.0f), glm::vec3(6.0f)   }); // 16
-    s.objects.push_back({ tray,     glm::vec3( 2.35f, 0.0f,    3.2f),  glm::vec3(0.0f,  90.0f, 0.0f), glm::vec3(6.0f)   }); // 17
-    s.objects.push_back({ cabinet,  glm::vec3( 1.75f, 0.0f,    5.2f),  glm::vec3(0.0f),               glm::vec3(0.03f)  }); // 18
-    s.objects.push_back({ octopus,  glm::vec3( 1.75f, 1.047f,  5.2f),  glm::vec3(0.0f),               glm::vec3(0.015f) }); // 19
+    s.objects.push_back({ bed,      glm::vec3( 3.6f,  0.708f,  4.35f), glm::vec3(0.0f, 270.0f, 0.0f), glm::vec3(0.6f)   }); // 9
+    s.objects.push_back({ iv,       glm::vec3( 2.5f,  0.0f,    4.1f),  glm::vec3(0.0f),               glm::vec3(0.09f)  }); // 10
+    s.objects.push_back({ bedMach,  glm::vec3( 2.55f, 0.0f,    5.15f), glm::vec3(0.0f,  90.0f, 0.0f), glm::vec3(6.0f)   }); // 11
+    s.objects.push_back({ tray,     glm::vec3( 2.35f, 0.0f,    3.2f),  glm::vec3(0.0f,  90.0f, 0.0f), glm::vec3(6.0f)   }); // 12
+    s.objects.push_back({ cabinet,  glm::vec3( 1.75f, 0.0f,    5.2f),  glm::vec3(0.0f),               glm::vec3(0.03f)  }); // 13
+    s.objects.push_back({ octopus,  glm::vec3( 1.75f, 1.047f,  5.2f),  glm::vec3(0.0f),               glm::vec3(0.015f) }); // 14
 
     // left wall
-    s.objects.push_back({ shelf,    glm::vec3(-4.4f,  0.0f,    1.6f),  glm::vec3(0.0f),               glm::vec3(6.0f)   }); // 20
-    s.objects.push_back({ shelf,    glm::vec3(-4.4f,  0.0f,    3.2f),  glm::vec3(0.0f),               glm::vec3(6.0f)   }); // 21
+    s.objects.push_back({ shelf,    glm::vec3(-4.4f,  0.0f,    3.2f),  glm::vec3(0.0f),               glm::vec3(6.0f)   }); // 15
 
     // ---- blood: the patient fell off the table and crawled out through the curtain gap toward the door ----
     // pool under the table
@@ -118,7 +113,7 @@ void buildSurgery(Scene& s)
     s.objects.push_back({ hand,    glm::vec3(3.095f, 0.6f, -3.524f), glm::vec3(0.0f, -40.0f, 25.0f), glm::vec3(0.08f) }); // second hand lower on the backrest
     s.objects.push_back({ hand,    glm::vec3(2.98f, 0.75f, -3.62f), glm::vec3(0.0f, -40.0f, 0.0f), glm::vec3(0.09f) }); // hand on the backrest
     // cabinets
-    s.objects.push_back({ hand,    glm::vec3(-4.18f, 0.7f, 1.35f), glm::vec3(0.0f, 90.0f, 0.0f), glm::vec3(0.12f) }); // hand on the low cabinet door
+    s.objects.push_back({ hand,    glm::vec3(-4.18f, 0.65f, 2.85f), glm::vec3(0.0f, 90.0f, 0.0f), glm::vec3(0.12f) }); // hand on the low cabinet door
     s.objects.push_back({ hand,    glm::vec3(-4.45f, 1.1f, 3.0f), glm::vec3(90.0f, 0.0f, 60.0f), glm::vec3(0.12f) }); // hand on the low cabinet top
     s.objects.push_back({ spray,   glm::vec3(-4.18f, 1.09f, 3.5f), glm::vec3(0.0f, 90.0f, 180.0f), glm::vec3(0.25f, 0.5f, 0.03f) }); // drip down the low cabinet
     s.objects.push_back({ hand,    glm::vec3(-4.07f, 1.15f, -1.25f), glm::vec3(0.0f, 90.0f, 0.0f), glm::vec3(0.12f) }); // hand on the glass door
@@ -145,9 +140,8 @@ void buildSurgery(Scene& s)
     s.objects.push_back({ drops,   glm::vec3(-4.6f, 1.3f, 4.4f), glm::vec3(0.0f, 90.0f, 0.0f), glm::vec3(1.3f) }); // droplets on the left wall
 
     // glass objects go last so they can be blended over everything behind them
-    s.objects.push_back({ glassCab, glm::vec3(-4.35f, 0.0f,   -1.5f),  glm::vec3(0.0f),               glm::vec3(6.0f)   }); // 22
-    s.objects.push_back({ glassCab, glm::vec3(-4.35f, 0.0f,   -0.9f),  glm::vec3(0.0f),               glm::vec3(6.0f)   }); // 23
-    s.objects.push_back({ jar,      glm::vec3( 1.75f, 1.047f,  5.2f),  glm::vec3(0.0f),               glm::vec3(0.015f) }); // 24 (jar is last)
+    s.objects.push_back({ glassCab, glm::vec3(-4.35f, 0.0f,   -1.2f),  glm::vec3(0.0f),               glm::vec3(1.0f)   }); // 66
+    s.objects.push_back({ jar,      glm::vec3( 1.75f, 1.047f,  5.2f),  glm::vec3(0.0f),               glm::vec3(0.015f) }); // 67 (jar is last)
 
     // the player can't walk past these
     s.minX = -4.3f;  s.maxX = 4.3f;
