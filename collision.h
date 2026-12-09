@@ -20,13 +20,11 @@
 #include <cmath>
 #include <glm/glm.hpp>
 #include "scene.h"
+#include "config.h"
 
 glm::mat4 makeModelMat(const SceneObject& obj);   // defined in main.cpp (translate, rotate, scale)
 
-const float CELL_SIZE = 0.05f;       // each cell is 5 cm x 5 cm
-const float BODY_BOTTOM = 0.15f;     // anything lower than this is stepped over
-const float BODY_TOP = 1.8f;         // anything higher than this is above the head
-const float PLAYER_RADIUS = 0.25f;   // size of the player's circle on the floor
+// CELL_SIZE, BODY_BOTTOM, BODY_TOP, PLAYER_RADIUS: config.h, section 6
 
 struct CollisionGrid
 {

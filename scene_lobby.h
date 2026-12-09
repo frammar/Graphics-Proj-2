@@ -1,6 +1,7 @@
 #pragma once
 
 #include "scene.h"
+#include "config.h"
 
 // Scene 1: hospital reception (lobby).
 // The room is x -6..6, z -4.6..4.6, walls 2.5 high.
@@ -79,27 +80,16 @@ void buildLobby(Scene& s)
     // turned so it reads from the room side
     s.objects.push_back({ note2,    glm::vec3(-4.7f, 0.003f, -2.65f), glm::vec3(0.0f, 100.0f, 0.0f), glm::vec3(1.5f), glm::vec3(1.0f), false }); // 19
 
-    // the player can't walk past these (the walls minus about the player's width)
-    s.minX = -5.7f;  s.maxX = 5.7f;
-    s.minZ = -4.3f;  s.maxZ = 4.3f;
-
-    // lights: the power is out, so the only light comes from the crashed screens (blue glow, color
-    // and reach in lights.h), plus a spotlight shining down on the desk.
-    // Each light sits a little in front of its screen, so it lights what the screen faces.
-    s.pointLightPositions = {
-        glm::vec3( 5.46f, 1.54f, 0.55f),   // TV on the +X wall (screen faces -X)
-        glm::vec3(-5.50f, 1.54f, 0.55f),   // TV on the -X wall (screen faces +X)
-        glm::vec3(-2.31f, 1.38f, 1.78f),   // desk monitor, left
-        glm::vec3( 0.14f, 1.38f, 0.58f),   // desk monitor, middle
-        glm::vec3( 1.91f, 1.37f, 1.63f)    // desk monitor, right
-    };
-    s.spotLightPosition  = glm::vec3(-0.14f, 2.4f, 0.6f);
-    s.spotLightDirection = glm::vec3(0.0f, -1.0f, 0.0f);
-
-    s.playerStart = glm::vec3(0.0f, 0.0f, 3.75f);   // back from the surgery room: just inside its door, behind the desk
-    s.playerStartYaw = -90.0f;                       // facing into the room
-    s.gameStart = glm::vec3(4.95f, 0.0f, -4.0f);     // the game begins at the front entrance...
-    s.gameStartYaw = 135.0f;                         // ...looking in at the desk
+    // walking bounds, lights and start points: config.h, section 7
+    s.minX = LOBBY_MIN_X;  s.maxX = LOBBY_MAX_X;
+    s.minZ = LOBBY_MIN_Z;  s.maxZ = LOBBY_MAX_Z;
+    s.pointLightPositions = LOBBY_POINT_LIGHTS;      // the glowing screens (power is out)
+    s.spotLightPosition  = LOBBY_SPOT_POS;
+    s.spotLightDirection = LOBBY_SPOT_DIR;
+    s.playerStart = LOBBY_PLAYER_START;              // back from the surgery room
+    s.playerStartYaw = LOBBY_PLAYER_START_YAW;
+    s.gameStart = LOBBY_GAME_START;                  // the game begins at the front entrance
+    s.gameStartYaw = LOBBY_GAME_START_YAW;
 
     // ---- interactive objects: press E when close and looking at them ----
     // The story's order (each step only reacts to E once the one before it was used, see `needs`):

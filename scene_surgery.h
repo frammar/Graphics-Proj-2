@@ -1,6 +1,7 @@
 #pragma once
 
 #include "scene.h"
+#include "config.h"
 
 // Scene 2: operating room.
 // The room is x -4.65..4.65, z -5.57..5.57, walls 3.4 high, door in the +Z wall.
@@ -105,19 +106,14 @@ void buildSurgery(Scene& s)
     // the ending: placed where the player stands when it happens
     s.objects.push_back({ zombie,   glm::vec3(0.0f),                    glm::vec3(0.0f),               glm::vec3(0.0108f), glm::vec3(1.0f), false }); // 23
 
-    // the player can't walk past these
-    s.minX = -4.3f;  s.maxX = 4.3f;
-    s.minZ = -5.2f;  s.maxZ = 5.2f;
-
-    // lights: the four wall lamps, and the surgical lamp shining down on the table
-    s.pointLightPositions = {
-        glm::vec3(-4.6f, 3.1f, -1.86f), glm::vec3(-4.6f, 3.1f, 1.86f),
-        glm::vec3( 4.6f, 3.1f, -1.86f), glm::vec3( 4.6f, 3.1f, 1.86f)
-    };
-    s.spotLightPosition  = glm::vec3(-1.5f, 2.8f, -3.62f);
-    s.spotLightDirection = glm::vec3(0.0f, -1.0f, 0.0f);
-
-    s.playerStart = glm::vec3(0.0f, 0.0f, 4.5f);   // just inside the door, facing into the room (-z)
+    // walking bounds, lights and start points: config.h, section 7
+    s.minX = SURGERY_MIN_X;  s.maxX = SURGERY_MAX_X;
+    s.minZ = SURGERY_MIN_Z;  s.maxZ = SURGERY_MAX_Z;
+    s.pointLightPositions = SURGERY_POINT_LIGHTS;    // the four wall lamps
+    s.spotLightPosition  = SURGERY_SPOT_POS;         // the surgical lamp over the table
+    s.spotLightDirection = SURGERY_SPOT_DIR;
+    s.playerStart = SURGERY_PLAYER_START;            // just inside the door
+    s.playerStartYaw = SURGERY_PLAYER_START_YAW;
     s.gameStart = s.playerStart;
 
     // ---- interactive objects: press E when close and looking at them ----

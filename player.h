@@ -7,6 +7,7 @@
 #include "shader.h"
 #include "scene.h"
 #include "collision.h"
+#include "config.h"
 
 // The character the user walks around with. The camera follows it in
 // first-person (camera at the eyes) or third-person (behind the shoulder).
@@ -15,23 +16,13 @@ struct Player
     glm::vec3 position = glm::vec3(0.0f, 0.0f, 0.0f);
     float yaw = -90.0f;           // facing direction in degrees (same convention as camera.h)
     float pitch = 0.0f;           // looking up / down
-    float speed = 2.5f;           // units per second, multiplied by deltaTime
+    float speed = PLAYER_SPEED;   // units per second, multiplied by deltaTime
 
     Model* model = nullptr;       // the player's 3D model (set once it is loaded)
     bool thirdPerson = false;     // false = first-person, true = third-person
 };
 
-const float TurnSpeed = 150.0f;
-const float eye_height = 1.6f;
-const float PLAYER_SCALE = 1.25f;
-
-const float FOV_deg = 45.0f;
-const float tpDist = 0.7f;     // how far behind the player the third-person camera sits (close, over the shoulder)
-const float TP_SIDE = 0.2f;    // how far to the side of the player it sits
-const float waistY = 1.1f;
-const float headY = 1.75f;
-const float min_behind = 0.25f;
-const float tp_min_pitch = -35.0f, TP_MAX_PITCH = 25.0f;   // low enough to see the floor; lower pushes the camera into the ceiling
+// speeds, heights, camera settings: config.h (sections 3 and 4)
 
 glm::vec3 flatForward(const Player& p)
 {
@@ -59,17 +50,16 @@ glm::vec3 eye_pos(const Player& p)
 float bodyTime = 0.0f;     // seconds, drives the breathing
 float walkPhase = 0.0f;    // advances while walking, drives the steps
 float walkBlend = 0.0f;    // 0 = standing, 1 = walking; glides between them so it never jumps
-const float STEPS_PER_SECOND = 1.8f;   // one full cycle = two steps (left foot, right foot)
 
 void updateBodyMotion(bool moving, float dt)
 {
     bodyTime += dt;
     if (moving)
-        walkPhase += dt * STEPS_PER_SECOND * 6.2832f;
+        walkPhase += dt * STEPS_PER_SECOND * TWO_PI;
 
-    // glide toward walking (1) or standing (0), about 5 times the gap per second
+    // glide toward walking (1) or standing (0), WALK_BLEND_SPEED times the gap per second
     float target = moving ? 1.0f : 0.0f;
-    float k = 5.0f * dt;
+    float k = WALK_BLEND_SPEED * dt;
     if (k > 1.0f)
         k = 1.0f;
     walkBlend += (target - walkBlend) * k;
@@ -103,7 +93,7 @@ void TurnPlayer(Player& p, int yawDir, int pitch_dir, float dt)
     p.yaw += yawDir * TurnSpeed * dt;
     p.pitch += pitch_dir * TurnSpeed * dt;
 
-    float lo = -89.0f, hi = 89.0f;
+    float lo = FP_MIN_PITCH, hi = FP_MAX_PITCH;
     if (p.thirdPerson) {
         lo = tp_min_pitch;
         hi = TP_MAX_PITCH;
@@ -127,19 +117,7 @@ bool insideScene(glm::vec3 pt, const Scene& sc)
 
 // EXPERIMENT: over-the-shoulder camera that avoids furniture.
 // true = new camera (shoulderCam), false = the old close camera further below.
-const bool NEW_THIRD_PERSON = true;
-const float SHOULDER_SIDE = 0.35f;     // how far to the right of the head the camera's pivot is (the shoulder)
-const float SHOULDER_Y = 1.7f;         // pivot height, just above the shoulder (the arms stay low in the picture)
-const float SHOULDER_DIST = 0.9f;      // how far back from the shoulder the camera wants to be (close: head and shoulders)
-const float SHOULDER_MIN_DIST = 0.3f;  // closest it is pulled in
-const float GLIDE_IN = 12.0f;          // how fast the camera glides closer (fast, so it doesn't sit inside furniture)
-const float GLIDE_OUT = 3.0f;          // how fast it glides back out (slow and smooth)
-const float GLIDE_SIDE = 5.0f;         // how fast it glides from one shoulder to the other
-const float CAM_STEP = 0.05f;          // it moves back from the shoulder in steps this long
-const float CAM_GAP = 0.1f;            // and stops this far in front of whatever it hits
-const float CAM_RADIUS = 0.1f;         // size of the camera, for the furniture check
-const float CAM_MAX_Y = 2.3f;          // stay under the ceiling (the lobby is 2.5 high)
-const float CAM_MIN_Y = 0.3f;          // and above the floor
+// (all of its settings are in config.h, section 4)
 
 // The current scene's collision grid (collision.h), so the camera can see the furniture.
 // main.cpp points this at grids[curScene] every frame.
@@ -277,13 +255,13 @@ glm::vec3 thirdPersonCam(const Player& p, const Scene& sc)
     float b = tpDist;
     glm::vec3 cam = p.position - fwd * b + rgt * side;
     while (!insideScene(cam, sc) && b > min_behind) {
-        b -= 0.05f;
+        b -= TP_PULL_STEP;
         cam = p.position - fwd * b + rgt * (side * b / tpDist);
     }
 
     float half = FOV_deg / 2.0f;
     float y_waist = waistY - b * tan(glm::radians(p.pitch - half));
-    float yHead = headY + 0.1f - b * tan(glm::radians(p.pitch + half));
+    float yHead = headY + TP_HEAD_MARGIN - b * tan(glm::radians(p.pitch + half));
 
     if (y_waist > yHead)
         cam.y = p.position.y + y_waist;
@@ -308,13 +286,13 @@ void drawPlayer(Player& p, Shader& sh)
 {
     if (p.model == nullptr) return;
 
-    // breathing while standing: half a centimetre up and down, one breath every 4 seconds
-    float breathe = 0.005f * sin(bodyTime * 6.2832f / 4.0f) * (1.0f - walkBlend);
-    // walking: abs(sin) gives one bump per step (two per cycle), about 1 cm high;
+    // breathing while standing: a slow small rise and fall
+    float breathe = BREATH_HEIGHT * sin(bodyTime * TWO_PI / BREATH_PERIOD) * (1.0f - walkBlend);
+    // walking: abs(sin) gives one bump per step (two per cycle);
     // the sway goes once to each side per cycle, toward the foot that is down
-    float step = 0.012f * fabs(sin(walkPhase)) * walkBlend;
-    float sway = 0.008f * sin(walkPhase) * walkBlend;     // sideways shift, metres
-    float lean = 0.6f * sin(walkPhase) * walkBlend;       // sideways lean, degrees
+    float step = STEP_BOB * fabs(sin(walkPhase)) * walkBlend;
+    float sway = STEP_SWAY * sin(walkPhase) * walkBlend;     // sideways shift, metres
+    float lean = STEP_LEAN * sin(walkPhase) * walkBlend;     // sideways lean, degrees
 
     glm::vec3 right = glm::normalize(glm::cross(flatForward(p), glm::vec3(0.0f, 1.0f, 0.0f)));
     glm::vec3 offset = glm::vec3(0.0f, breathe + step, 0.0f) + right * sway;

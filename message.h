@@ -9,6 +9,7 @@
 #include <glm/glm.hpp>
 #include "shader.h"
 #include "model.h"        // TextureFromFile, stb_image
+#include "config.h"
 
 struct Message
 {
@@ -25,7 +26,7 @@ Message msgPrompt;                // "PRESS E TO INTERACT", shown while the play
 
 Message* shownMessage = nullptr;  // message on screen right now (nullptr = none)
 float messageTimer = 0.0f;        // seconds it stays on screen
-const float MESSAGE_TIME = 2.5f;  // how long a message stays (fades out during the last 0.5 s)
+// how long a message stays and fades: MESSAGE_TIME, MESSAGE_FADE in config.h
 
 unsigned int messageVAO = 0, messageVBO = 0;
 Shader* messageShader = nullptr;
@@ -105,11 +106,11 @@ void drawImage(const Message& m, float alpha, float y, float h, int screenW, int
 float promptAlpha = 0.0f;
 void drawPrompt(bool canInteract, float dt, int screenW, int screenH)
 {
-    promptAlpha += (canInteract ? dt : -dt) / 0.2f;   // 0.2 s fade
+    promptAlpha += (canInteract ? dt : -dt) / PROMPT_FADE;
     promptAlpha = glm::clamp(promptAlpha, 0.0f, 1.0f);
     if (promptAlpha <= 0.0f || screenH == 0)
         return;
-    drawImage(msgPrompt, promptAlpha, -0.62f, 0.1f, screenW, screenH);
+    drawImage(msgPrompt, promptAlpha, PROMPT_Y, PROMPT_H, screenW, screenH);
 }
 
 // Call every frame after the scene is drawn, so the message is on top.
@@ -119,9 +120,9 @@ void drawMessage(float dt, int screenW, int screenH)
     {
         // GAME OVER: fades in slowly once the zombie shows, big, in the bottom half (the face is above it)
         gameOverTime += dt;
-        float a = glm::clamp((gameOverTime - 1.0f) / 1.5f, 0.0f, 1.0f);
+        float a = glm::clamp((gameOverTime - GAME_OVER_DELAY) / GAME_OVER_FADE, 0.0f, 1.0f);
         if (a > 0.0f)
-            drawImage(msgGameOver, a, -0.85f, 0.45f, screenW, screenH);
+            drawImage(msgGameOver, a, GAME_OVER_Y, GAME_OVER_H, screenW, screenH);
     }
     if (shownMessage == nullptr || screenH == 0)
         return;
@@ -133,9 +134,9 @@ void drawMessage(float dt, int screenW, int screenH)
     }
 
     float alpha = 1.0f;
-    if (messageTimer < 0.5f)
-        alpha = messageTimer / 0.5f;
+    if (messageTimer < MESSAGE_FADE)
+        alpha = messageTimer / MESSAGE_FADE;
 
-    // same height for every message (8% of the screen), so the letters match
-    drawImage(*shownMessage, alpha, -0.85f, 0.16f, screenW, screenH);
+    // same height for every message, so the letters match
+    drawImage(*shownMessage, alpha, MESSAGE_Y, MESSAGE_H, screenW, screenH);
 }

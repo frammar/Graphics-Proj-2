@@ -14,6 +14,7 @@
 #include "sound.h"
 #include "message.h"
 #include "lights.h"        // the event light, for flashes
+#include "config.h"
 
 bool keys[8] = { false };          // keys the player has picked up (see givesKey / keyNeeded)
 bool collisionChanged = false;     // something moved for good: main.cpp rebuilds the scene's collision grid
@@ -37,19 +38,7 @@ struct InteractionState
 
 InteractionState inter;
 
-const float FLY_TIME = 0.8f;       // seconds for the camera to fly to the object, and back
-
-// Door timeline, seconds after E. Follows the reference clip: a still door in the dark,
-// the latch clicks, a slow creak while it swings away, then the camera moves through into darkness.
-const float DOOR_DARK   = FLY_TIME + 0.6f;    // the room around the door has faded to black
-const float DOOR_SOUND  = DOOR_DARK + 0.6f;   // short pause, then latch + creak, door starts moving
-const float DOOR_OPENED = DOOR_SOUND + 2.0f;  // door fully open
-const float DOOR_BLACK  = DOOR_OPENED + 1.2f; // camera is through the doorway, screen black
-const float FADE_IN     = 0.5f;               // seconds for the screen to come back afterwards
-// locked door: the same start, a rattle instead of opening, then back to normal
-const float LOCK_RATTLE = DOOR_DARK + 1.0f;
-const float LOCK_LIGHT  = LOCK_RATTLE + 0.6f;
-const float LOCK_END    = LOCK_LIGHT + FLY_TIME;
+// FLY_TIME, the door timeline and every other timing: config.h, section 12
 
 // 0 before time a, 1 after time b, and a smooth curve in between (slow start, slow end)
 float ease(float t, float a, float b)
@@ -63,8 +52,6 @@ float ease(float t, float a, float b)
 // The closest interactable the player is near enough to AND looking at, or -1.
 // Distance is measured on the floor from the player to the object's focus point (cameraTarget);
 // the angle is between where the player looks and the direction from the eyes to that point.
-const float KNOCK_TIME = 0.9f;        // seconds to fall over, including the little bounce
-
 int findInteractable(const Scene& sc, const Player& p)
 {
     int best = -1;
@@ -222,35 +209,32 @@ void cancelInteraction(Scene& sc)
 
 // The finale (see Interactable::gameOver). g = seconds since the object's animation finished,
 // gBefore = the same one frame earlier (to start sounds exactly once).
-const float LEAP_TIME = 0.45f;     // the object flies onto the camera
-const float BLACK_TIME = 1.5f;     // then black
-const float ZOMBIE_FADE = 2.5f;    // then the zombie fades in from the dark
 void updateGameOver(Scene& sc, Interactable& it, float g, float gBefore)
 {
     inter.eye = inter.camPos;
     inter.target = inter.camTarget;
     if (gBefore < 0.0f)
-        playSound("sounds/specimen_leap.wav");
+        playSound(SOUND_SPECIMEN_LEAP);
 
     if (g < LEAP_TIME + BLACK_TIME)
     {
         // leaps at the face: speeds up toward a spot just in front of the camera, growing as it comes,
         // and turns over (around x) so its tentacles (the model's -y end) land on the camera.
-        // The model's middle is 13 units above its origin.
+        // The model's middle is SPECIMEN_MIDDLE units above its origin.
         // shortcut: the turn is only around x, so it assumes the camera is straight along z from the
         // object (true for the specimen); use a full look-at rotation if another object needs it.
         SceneObject& o = sc.objects[it.objectIndex];
         float f = glm::clamp(g / LEAP_TIME, 0.0f, 1.0f);
         f = f * f;
-        o.scale = it.startScale * (1.0f + 0.6f * f);
-        glm::vec3 toCam = glm::normalize(inter.camPos - (it.startPosition + glm::vec3(0.0f, 13.0f * it.startScale.y, 0.0f)));
+        o.scale = it.startScale * (1.0f + LEAP_GROW * f);
+        glm::vec3 toCam = glm::normalize(inter.camPos - (it.startPosition + glm::vec3(0.0f, SPECIMEN_MIDDLE * it.startScale.y, 0.0f)));
         float flip = glm::degrees(atan2(-toCam.z, -toCam.y));      // turn that points -y at the camera
-        o.rotation.x = glm::mix(it.startRotation.x, flip, ease(g, 0.0f, LEAP_TIME * 0.6f));   // turned before it arrives
+        o.rotation.x = glm::mix(it.startRotation.x, flip, ease(g, 0.0f, LEAP_TIME * LEAP_TURN));   // turned before it arrives
         float r = glm::radians(o.rotation.x);
-        glm::vec3 middle = glm::vec3(0.0f, cos(r), sin(r)) * 13.0f * o.scale.y;
-        glm::vec3 face = inter.camPos + 0.15f * glm::normalize(inter.camTarget - inter.camPos);
+        glm::vec3 middle = glm::vec3(0.0f, cos(r), sin(r)) * SPECIMEN_MIDDLE * o.scale.y;
+        glm::vec3 face = inter.camPos + LEAP_FACE_GAP * glm::normalize(inter.camTarget - inter.camPos);
         o.position = glm::mix(it.startPosition, face - middle, f);
-        inter.screenFade = ease(g, LEAP_TIME * 0.85f, LEAP_TIME);
+        inter.screenFade = ease(g, LEAP_TIME * LEAP_SCREEN_FADE, LEAP_TIME);
         return;
     }
 
@@ -265,18 +249,18 @@ void updateGameOver(Scene& sc, Interactable& it, float g, float gBefore)
         z.rotation = glm::vec3(0.0f, 270.0f - inter.playerYaw, 0.0f);  // the model faces +z; 90 - yaw would face where the player looked
         z.visible = true;
         it.objectIndex = it.revealObject;   // so the darkened room (worldFade) leaves the zombie lit
-        playSound("sounds/zombie_groan.wav");
+        playSound(SOUND_ZOMBIE_GROAN);
         gameOverTime = 0.0f;                // message.h: GAME OVER fades in
     }
     // the camera slowly closes in on its face, lit red from above
-    float c = ease(g, LEAP_TIME + BLACK_TIME, LEAP_TIME + BLACK_TIME + 8.0f);
-    inter.eye = z.position - fwd * (2.8f - 0.9f * c) + glm::vec3(0.0f, 1.35f, 0.0f);
-    inter.target = z.position + glm::vec3(0.0f, 1.2f, 0.0f);
+    float c = ease(g, LEAP_TIME + BLACK_TIME, LEAP_TIME + BLACK_TIME + ZOMBIE_ZOOM_TIME);
+    inter.eye = z.position - fwd * (ZOMBIE_CAM_START - ZOMBIE_CAM_CLOSER * c) + glm::vec3(0.0f, ZOMBIE_CAM_HEIGHT, 0.0f);
+    inter.target = z.position + glm::vec3(0.0f, ZOMBIE_LOOK_HEIGHT, 0.0f);
     inter.screenFade = 1.0f - ease(g, LEAP_TIME + BLACK_TIME, LEAP_TIME + BLACK_TIME + ZOMBIE_FADE);
-    inter.worldFade = 0.6f;
-    eventLightPos = z.position + glm::vec3(0.0f, 2.0f, 0.0f) - fwd * 0.8f;
-    eventLightColor = glm::vec3(1.0f, 0.1f, 0.06f);
-    eventLightStrength = 2.5f;
+    inter.worldFade = ZOMBIE_WORLD_FADE;
+    eventLightPos = z.position + ZOMBIE_LIGHT_OFFSET - fwd * ZOMBIE_LIGHT_FORWARD;
+    eventLightColor = ZOMBIE_LIGHT_COLOR;
+    eventLightStrength = ZOMBIE_LIGHT_STRENGTH;
 }
 
 void updateInteraction(Scene& sc, float dt)
@@ -330,12 +314,12 @@ void updateInteraction(Scene& sc, float dt)
         // the camera creeps toward the door the whole time, then moves through the doorway
         // (stays still during the fly-in, so the fly-in ends exactly on the camera spot)
         glm::vec3 forward = glm::normalize(inter.camTarget - inter.camPos);
-        float throughDoor = glm::length(inter.camTarget - inter.camPos) + 1.0f;
-        float push = 0.4f * ease(t, FLY_TIME, DOOR_OPENED) + (throughDoor - 0.4f) * ease(t, DOOR_OPENED, DOOR_BLACK);
+        float throughDoor = glm::length(inter.camTarget - inter.camPos) + DOOR_PAST;
+        float push = DOOR_CREEP * ease(t, FLY_TIME, DOOR_OPENED) + (throughDoor - DOOR_CREEP) * ease(t, DOOR_OPENED, DOOR_BLACK);
         inter.eye += forward * push;
         inter.target += forward * push;
 
-        inter.screenFade = ease(t, DOOR_OPENED + 0.4f, DOOR_BLACK);
+        inter.screenFade = ease(t, DOOR_OPENED + DOOR_FADE_DELAY, DOOR_BLACK);
         if (t >= DOOR_BLACK)
         {
             // fully black: close the door again, give control back, and tell main.cpp where to go.
@@ -352,13 +336,13 @@ void updateInteraction(Scene& sc, float dt)
         inter.worldFade = ease(t, FLY_TIME, DOOR_DARK) - ease(t, LOCK_RATTLE, LOCK_LIGHT);
         if (before < DOOR_DARK && t >= DOOR_DARK)
         {
-            playSound("sounds/door_locked.wav");
+            playSound(SOUND_DOOR_LOCKED);
             showMessage(msgLocked);
         }
 
         float rattle = 0.0f;
         if (t > DOOR_DARK && t < LOCK_RATTLE)
-            rattle = 2.0f * fabs(sin((t - DOOR_DARK) * 30.0f));
+            rattle = RATTLE_ANGLE * fabs(sin((t - DOOR_DARK) * RATTLE_SPEED));
         if (inter.swing < 0.0f)
             rattle = -rattle;
         o.rotation.y = it.startRotation.y + rattle;
@@ -400,7 +384,7 @@ void updateInteraction(Scene& sc, float dt)
         else if (it.isPickup)
         {
             // rise a little while turning once, then vanish (the player has it now)
-            o.position = it.startPosition + glm::vec3(0.0f, 0.25f, 0.0f) * ease(a, 0.0f, 1.0f);
+            o.position = it.startPosition + glm::vec3(0.0f, PICKUP_RISE, 0.0f) * ease(a, 0.0f, 1.0f);
             o.rotation.y = it.startRotation.y + 360.0f * ease(a, 0.0f, 1.0f);
             if (a >= 1.0f && o.visible)
             {
@@ -426,9 +410,9 @@ void updateInteraction(Scene& sc, float dt)
             // on during the top half of each wave, off in between: `repeats` hard flashes
             bool on = a > 0.0f && a < 1.0f && wave > 0.5f;
             sc.objects[it.flashObject].visible = on;
-            eventLightPos = it.cameraTarget + 0.7f * glm::normalize(it.cameraPosition - it.cameraTarget);
+            eventLightPos = it.cameraTarget + EVENT_LIGHT_OFFSET * glm::normalize(it.cameraPosition - it.cameraTarget);
             eventLightColor = it.flashColor;
-            eventLightStrength = on ? 0.6f : 0.0f;
+            eventLightStrength = on ? EVENT_LIGHT_STRENGTH : 0.0f;
         }
     }
 
@@ -451,12 +435,12 @@ void updateAutomatic(Scene& sc, const Player& p, float dt)
             if (it.attractTimer < before && it.attractSound != nullptr)
                 playSound(it.attractSound);
             float t = it.attractTimer;
-            bool on = t < 0.1f || (t > 0.2f && t < 0.45f);
+            bool on = t < BLINK1_END || (t > BLINK2_START && t < BLINK2_END);
             if (it.attractObject >= 0)
                 sc.objects[it.attractObject].visible = on;
-            eventLightPos = it.cameraTarget + 0.7f * glm::normalize(it.cameraPosition - it.cameraTarget);
+            eventLightPos = it.cameraTarget + EVENT_LIGHT_OFFSET * glm::normalize(it.cameraPosition - it.cameraTarget);
             eventLightColor = it.attractColor;
-            eventLightStrength = on ? 0.6f : 0.0f;
+            eventLightStrength = on ? EVENT_LIGHT_STRENGTH : 0.0f;
         }
         else if (it.attract && it.used && !it.active && it.attractTimer >= 0.0f)
         {
@@ -481,7 +465,7 @@ void updateAutomatic(Scene& sc, const Player& p, float dt)
                     continue;                // e.g. still inside the curtains, where it can't be seen
                 if (it.autoSeeAngle > 0.0f)
                 {
-                    glm::vec3 toIt = glm::normalize(o.position + glm::vec3(0.0f, 0.5f, 0.0f) - eye_pos(p));
+                    glm::vec3 toIt = glm::normalize(o.position + glm::vec3(0.0f, AUTO_SEE_HEIGHT, 0.0f) - eye_pos(p));
                     if (glm::degrees(acos(glm::clamp(glm::dot(LookDir(p), toIt), -1.0f, 1.0f))) > it.autoSeeAngle)
                         continue;            // wait until the player is looking, so they see it start
                 }
@@ -507,7 +491,7 @@ void updateAutomatic(Scene& sc, const Player& p, float dt)
                 it.used = true;
                 // rebuilding the grid takes a moment, so only when something big moved across the floor
                 // (the tray, the wheelchair), not for the jar that broke or the specimen sliding a little
-                if (glm::length(glm::vec2(it.autoMove.x, it.autoMove.z)) > 0.3f && !it.autoHide)
+                if (glm::length(glm::vec2(it.autoMove.x, it.autoMove.z)) > REBUILD_MOVE && !it.autoHide)
                     collisionChanged = true;
                 if (it.autoHide)
                     o.visible = false;
@@ -527,7 +511,7 @@ void updateAutomatic(Scene& sc, const Player& p, float dt)
         {
             if (!it.knockArmed)
             {
-                it.knockArmed = dist > it.knockRange + 0.5f;   // walked away: it can fall again
+                it.knockArmed = dist > it.knockRange + KNOCK_REARM;   // walked away: it can fall again
                 continue;
             }
             if (dist > it.knockRange || dist < 0.001f)
@@ -545,7 +529,7 @@ void updateAutomatic(Scene& sc, const Player& p, float dt)
             // E stands it back up: turn from lying to upright
             it.animation = ANIM_ROTATE;
             it.amount = it.uprightRotation - it.knockRotation;
-            playSound("sounds/sign_fall.wav");
+            playSound(SOUND_SIGN_FALL);
         }
 
         if (it.knockTimer < KNOCK_TIME)
@@ -554,10 +538,10 @@ void updateAutomatic(Scene& sc, const Player& p, float dt)
             it.knockTimer += dt;
             if (it.knockTimer >= KNOCK_TIME)
                 collisionChanged = true;   // lying down now
-            float t = it.knockTimer / 0.6f;
+            float t = it.knockTimer / KNOCK_FALL_TIME;
             float f = t * t;
             if (t >= 1.0f)
-                f = 1.0f - 0.08f * sin(3.14159265f * glm::clamp((it.knockTimer - 0.6f) / 0.3f, 0.0f, 1.0f));
+                f = 1.0f - KNOCK_BOUNCE * sin(3.14159265f * glm::clamp((it.knockTimer - KNOCK_FALL_TIME) / (KNOCK_TIME - KNOCK_FALL_TIME), 0.0f, 1.0f));
             o.rotation = glm::mix(it.uprightRotation, it.knockRotation, f);
             o.position = it.uprightPosition + glm::vec3(0.0f, it.knockLift * f, 0.0f);
         }
