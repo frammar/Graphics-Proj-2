@@ -91,6 +91,8 @@ void key_callback(GLFWwindow* window, int key, int scancode, int action, int mod
         toggleHorror(scenes);
     if (key == GLFW_KEY_L)
         lampsOn = !lampsOn;
+    if (key == GLFW_KEY_F)
+        flashlightOn = !flashlightOn;
     if (key == GLFW_KEY_LEFT_BRACKET && lightLevel > 0.05f)
         lightLevel -= 0.1f;
     if (key == GLFW_KEY_RIGHT_BRACKET && lightLevel < 1.45f)
@@ -264,11 +266,14 @@ int main() {
         ourShader.setMat4("projection", Projection);
         ourShader.setMat4("view", view);
 
-        // the camera's position is the last column of the inverse view matrix
-        // (works in first person, third person and during interactions)
-        glm::vec3 camPos = glm::vec3(glm::inverse(view)[3]);
+        // the camera's position is the last column of the inverse view matrix, and it looks along
+        // minus the third column (works in first person, third person and during interactions)
+        glm::mat4 invView = glm::inverse(view);
+        glm::vec3 camPos = glm::vec3(invView[3]);
+        glm::vec3 camFront = -glm::vec3(invView[2]);
         overviewView = (viewMode != VIEW_PERSP && inter.active < 0);   // Top/Front/Side: no darkness
         setLights(ourShader, sc, curScene, camPos, eye_pos(player));
+        setFlashlight(ourShader, camPos, camFront);                     // F: torch from the camera
         setScreenEffects(ourShader, fbW, fb_h, (float)glfwGetTime());   // vignette, grey colors, grain
         useShadowMap(ourShader, lightSpace);
 

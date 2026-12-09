@@ -16,6 +16,7 @@ const int MAX_POINT_LIGHTS = 4;   // must match MAX_POINT_LIGHTS in lighting.fra
 bool lampsOn = true;                                       // L: wall lamps on/off
 float lightLevel = 1.0f;                                   // [ and ]: wall lamp brightness, 0 to 1.5
 int spotColorIndex = 0;                                    // K: which spotlight color
+bool flashlightOn = true;                                  // F: the player's flashlight on/off
 
 // lamp color for each scene (times 0.5 below)
 glm::vec3 sceneLampColors[2] = {
@@ -39,6 +40,7 @@ float extraFog = 0.0f;                                     // added to fogDensit
 glm::vec3 spotDirOffset = glm::vec3(0.0f);                 // added to the spot direction (the lamp sways)
 float lampFlicker[MAX_POINT_LIGHTS] = { 1.0f, 1.0f, 1.0f, 1.0f };  // each wall lamp flickers on its own
 float lightning = 0.0f;                                    // 0..1, a flash of the moonlight
+float flashFlicker = 1.0f;                                 // multiplies the flashlight (horror: flickers, dies)
 
 // screen effects (setScreenEffects); horror.h makes them stronger
 const float BASE_VIGNETTE = 0.3f;                          // the screen edges are always a bit darker
@@ -130,6 +132,30 @@ void setLights(Shader& s, const Scene& sc, int sceneIndex, glm::vec3 viewPos, gl
     s.setFloat("eventLight.constant", 1.0f);
     s.setFloat("eventLight.linear", 0.7f);
     s.setFloat("eventLight.quadratic", 1.8f);
+}
+
+// The player's flashlight: a second spotlight that starts at the camera and points where it looks.
+// Call after setLights, with the camera's position and forward direction.
+void setFlashlight(Shader& s, glm::vec3 camPos, glm::vec3 camFront)
+{
+    // a warm white torch beam; off when switched off with F, and in the overview views
+    // (there the camera is outside the room, so a beam from it would look wrong)
+    glm::vec3 beam = glm::vec3(1.0f, 0.95f, 0.8f) * 1.2f * flashFlicker;
+    if (!flashlightOn || overviewView)
+        beam = glm::vec3(0.0f);
+
+    // start a little below the eyes, like a torch held at the chest
+    s.setVec3("flashLight.position", camPos - glm::vec3(0.0f, 0.1f, 0.0f));
+    s.setVec3("flashLight.direction", camFront);
+    s.setFloat("flashLight.cutOff", glm::cos(glm::radians(12.0f)));      // bright center
+    s.setFloat("flashLight.outerCutOff", glm::cos(glm::radians(20.0f))); // soft edge of the beam
+    s.setVec3("flashLight.ambient", 0.0f, 0.0f, 0.0f);
+    s.setVec3("flashLight.diffuse", beam);
+    s.setVec3("flashLight.specular", beam * 0.5f);
+    // reaches across a room (LearnOpenGL table, 50 units row); the darkness still swallows far things
+    s.setFloat("flashLight.constant", 1.0f);
+    s.setFloat("flashLight.linear", 0.09f);
+    s.setFloat("flashLight.quadratic", 0.032f);
 }
 
 // Screen effects done in lighting.frag: darker edges (vignette), grey colors except red, film grain.

@@ -61,6 +61,7 @@ uniform DirLight dirLight;
 uniform PointLight pointLights[MAX_POINT_LIGHTS];
 uniform int numPointLights;       // how many of the 4 the current scene really uses
 uniform SpotLight spotLight;
+uniform SpotLight flashLight;     // the player's flashlight: a second spotlight that follows the camera
 uniform PointLight eventLight;    // extra point light for game events (strength 0 = black = off)
 
 uniform sampler2D shadowMap;      // depth seen from the spotlight (shadows.h)
@@ -81,7 +82,7 @@ uniform float grainAmount;        // film grain strength
 
 vec3 CalcDirLight(DirLight light, vec3 normal, vec3 viewDir, vec3 color);
 vec3 CalcPointLight(PointLight light, vec3 normal, vec3 fragPos, vec3 viewDir, vec3 color);
-vec3 CalcSpotLight(SpotLight light, vec3 normal, vec3 fragPos, vec3 viewDir, vec3 color);
+vec3 CalcSpotLight(SpotLight light, vec3 normal, vec3 fragPos, vec3 viewDir, vec3 color, bool withShadow);
 float CalcShadow(vec3 normal, vec3 lightDir);
 
 void main()
@@ -109,7 +110,8 @@ void main()
     vec3 result = CalcDirLight(dirLight, norm, viewDir, color);
     for (int i = 0; i < numPointLights; i++)
         result += CalcPointLight(pointLights[i], norm, FragPos, viewDir, color);
-    result += CalcSpotLight(spotLight, norm, FragPos, viewDir, color);
+    result += CalcSpotLight(spotLight, norm, FragPos, viewDir, color, true);
+    result += CalcSpotLight(flashLight, norm, FragPos, viewDir, color, false);  // the shadow map is only for the room's spotlight
     result += CalcPointLight(eventLight, norm, FragPos, viewDir, color);
 
     // glowing parts are added after the lighting, so they still glow in the dark
@@ -176,7 +178,7 @@ vec3 CalcPointLight(PointLight light, vec3 normal, vec3 fragPos, vec3 viewDir, v
 }
 
 // spotlight: like a point light, but only inside a cone, with a soft edge
-vec3 CalcSpotLight(SpotLight light, vec3 normal, vec3 fragPos, vec3 viewDir, vec3 color)
+vec3 CalcSpotLight(SpotLight light, vec3 normal, vec3 fragPos, vec3 viewDir, vec3 color, bool withShadow)
 {
     vec3 lightDir = normalize(light.position - fragPos);
     float diff = max(dot(normal, lightDir), 0.0);
@@ -192,7 +194,9 @@ vec3 CalcSpotLight(SpotLight light, vec3 normal, vec3 fragPos, vec3 viewDir, vec
     float intensity = clamp((theta - light.outerCutOff) / epsilon, 0.0, 1.0);
 
     // 0 = fully lit, 1 = fully in shadow; only the spotlight's direct light is blocked
-    float shadow = CalcShadow(normal, lightDir);
+    float shadow = 0.0;
+    if (withShadow)
+        shadow = CalcShadow(normal, lightDir);
 
     vec3 ambient  = light.ambient * color;
     vec3 diffuse  = light.diffuse * diff * color;

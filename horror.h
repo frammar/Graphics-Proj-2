@@ -41,6 +41,10 @@ float lightningAge = 99.0f;   // seconds since the last flash started (99 = long
 
 const float HEARTBEAT = 0.857f;   // seconds per heartbeat (70 beats per minute)
 
+// flashlight dying: every 6-14 seconds it stutters, goes out for a second, then comes back
+float flashDieTimer = 0.0f;   // seconds until it dies next
+float flashDeadAge = 99.0f;   // seconds since it started dying (99 = long ago)
+
 // random number between a and b
 float randomRange(float a, float b)
 {
@@ -148,6 +152,8 @@ void toggleHorror(Scene scenes[])
         joltTimer = randomRange(1.0f, 3.0f);
         lightningTimer = randomRange(3.0f, 6.0f);   // the first flash comes soon, so it's seen
         lightningAge = 99.0f;
+        flashDieTimer = randomRange(5.0f, 9.0f);
+        flashDeadAge = 99.0f;
         for (int i = 0; i < MAX_POINT_LIGHTS; i++)
             lampTimer[i] = 0.0f;
         playSound("sounds/horror_on.wav");
@@ -163,6 +169,7 @@ void toggleHorror(Scene scenes[])
         for (int i = 0; i < MAX_POINT_LIGHTS; i++)
             lampFlicker[i] = 1.0f;
         lightning = 0.0f;
+        flashFlicker = 1.0f;
         vignetteStrength = BASE_VIGNETTE;
         vignetteColor = glm::vec3(0.0f);
         desaturate = 0.0f;
@@ -241,6 +248,27 @@ void updateHorror(float dt, Scene scenes[])
         for (int i = 0; i < MAX_POINT_LIGHTS; i++)
             lampFlicker[i] *= 0.15f;
     }
+
+    // 1d. flashlight: an unsteady beam (two waves multiplied = an irregular wobble), and every
+    //     6-14 seconds it stutters, goes out for a second, then sputters back on
+    flashFlicker = 0.9f + 0.1f * sin(horrorTime * 37.0f) * sin(horrorTime * 13.0f);
+    flashDieTimer -= dt;
+    if (flashDieTimer <= 0.0f)
+    {
+        flashDeadAge = 0.0f;
+        flashDieTimer = randomRange(6.0f, 14.0f);
+    }
+    flashDeadAge += dt;
+    if (flashDeadAge < 0.4f)
+    {
+        // stutter: on and off every 0.05 seconds
+        if (fmod(flashDeadAge, 0.1f) < 0.05f)
+            flashFlicker = 0.2f;
+    }
+    else if (flashDeadAge < 1.4f)
+        flashFlicker = 0.0f;           // dead
+    else if (flashDeadAge < 1.6f)
+        flashFlicker = 0.5f;           // weakly back on
 
     // 2. colors fade to a dim blood red, and the darkness closes in
     colorShift = glm::mix(glm::vec3(1.0f), glm::vec3(1.0f, 0.35f, 0.3f), horrorAmount);
