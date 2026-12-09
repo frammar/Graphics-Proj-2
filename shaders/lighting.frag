@@ -80,6 +80,14 @@ uniform float vignetteStrength;   // how dark the screen edges get
 uniform vec3 vignetteColor;       // what the edges darken toward (black, or dark red in horror)
 uniform float desaturate;         // 0 = normal colors, 1 = grey except red things (blood)
 uniform float grainAmount;        // film grain strength
+uniform float vignetteStart;      // how far from the center the edges start to darken
+uniform float grainFps;           // how many times a second the grain changes
+uniform float redKeep;            // how strongly red things keep their color when colors drain
+uniform vec3 highlightColor;      // the E glow: color, faint glow all over, strong glow at the outline
+uniform float highlightBase;
+uniform float highlightRim;
+uniform float shadowBias;         // shadow acne offset (shadows.h)
+uniform float shadowMinBias;
 
 vec3 CalcDirLight(DirLight light, vec3 normal, vec3 viewDir, vec3 color);
 vec3 CalcPointLight(PointLight light, vec3 normal, vec3 fragPos, vec3 viewDir, vec3 color);
@@ -97,7 +105,7 @@ void main()
     // drained colors: fade toward grey, but keep strongly red things (blood) in color.
     // gray = brightness of the color; redness = how much more red it has than green/blue
     float gray = dot(color, vec3(0.299, 0.587, 0.114));
-    float redness = clamp((color.r - max(color.g, color.b)) * 4.0, 0.0, 1.0);
+    float redness = clamp((color.r - max(color.g, color.b)) * redKeep, 0.0, 1.0);
     color = mix(color, vec3(gray), desaturate * (1.0 - redness));
 
     vec3 norm = normalize(Normal);
@@ -129,17 +137,17 @@ void main()
     // interactable glow (added after the darkness, so it shows even far away): strongest at the
     // object's outline, where the surface turns away from the camera, plus a faint glow all over
     float rim = pow(1.0 - max(dot(norm, viewDir), 0.0), 2.0);
-    result += vec3(1.0, 0.9, 0.65) * (0.12 + 0.8 * rim) * highlight;
+    result += highlightColor * (highlightBase + highlightRim * rim) * highlight;
 
     // vignette: pixels far from the center of the screen get darker.
     // uv = 0..1 across the screen; edge = 0 in the center, about 1 in the corners
     vec2 uv = gl_FragCoord.xy / screenSize;
     float edge = length(uv - vec2(0.5)) * 1.414;
-    float v = smoothstep(0.35, 1.0, edge) * vignetteStrength;
+    float v = smoothstep(vignetteStart, 1.0, edge) * vignetteStrength;
     result = mix(result, vignetteColor, v);
 
-    // film grain: a random number per pixel that changes 24 times a second, like old CCTV footage
-    vec2 seed = gl_FragCoord.xy + vec2(floor(time * 24.0) * 13.7);
+    // film grain: a random number per pixel that changes grainFps times a second, like old CCTV footage
+    vec2 seed = gl_FragCoord.xy + vec2(floor(time * grainFps) * 13.7);
     float noise = fract(sin(dot(seed, vec2(12.9898, 78.233))) * 43758.5453);
     result += (noise - 0.5) * grainAmount;
 
@@ -223,7 +231,7 @@ float CalcShadow(vec3 normal, vec3 lightDir)
 
     // bias: a small offset so a surface doesn't shadow itself (stripy "shadow acne").
     // Surfaces at a steep angle to the light need a bigger one.
-    float bias = max(0.0005 * (1.0 - dot(normal, lightDir)), 0.0001);
+    float bias = max(shadowBias * (1.0 - dot(normal, lightDir)), shadowMinBias);
 
     // PCF: test the 3x3 neighboring shadow map pixels and average them, for soft edges
     float shadow = 0.0;

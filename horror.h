@@ -10,6 +10,7 @@
 #include "interactable.h"
 #include "lights.h"
 #include "sound.h"
+#include "config.h"
 
 // Horror effect, toggled with H at any time in any scene. While it is on:
 //   - camera shake       (small constant shake + a stronger jolt every few seconds)
@@ -39,7 +40,7 @@ float lampTarget[MAX_POINT_LIGHTS] = { 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f };
 float lightningTimer = 0.0f;  // seconds until the next flash
 float lightningAge = 99.0f;   // seconds since the last flash started (99 = long ago)
 
-const float HEARTBEAT = 0.857f;   // seconds per heartbeat (70 beats per minute)
+// all of horror's timings and strengths: config.h, section 11
 
 // flashlight dying: every 6-14 seconds it stutters, goes out for a second, then comes back
 float flashDieTimer = 0.0f;   // seconds until it dies next
@@ -149,14 +150,14 @@ void toggleHorror(Scene scenes[])
         horrorTime = 0.0f;
         horrorAmount = 0.0f;
         flickerTimer = 0.0f;
-        joltTimer = randomRange(1.0f, 3.0f);
-        lightningTimer = randomRange(3.0f, 6.0f);   // the first flash comes soon, so it's seen
+        joltTimer = randomRange(JOLT_FIRST_MIN, JOLT_FIRST_MAX);
+        lightningTimer = randomRange(LIGHTNING_FIRST_MIN, LIGHTNING_FIRST_MAX);   // the first flash comes soon, so it's seen
         lightningAge = 99.0f;
-        flashDieTimer = randomRange(5.0f, 9.0f);
+        flashDieTimer = randomRange(FLASH_DIE_FIRST_MIN, FLASH_DIE_FIRST_MAX);
         flashDeadAge = 99.0f;
         for (int i = 0; i < MAX_POINT_LIGHTS; i++)
             lampTimer[i] = 0.0f;
-        playSound("sounds/horror_on.wav");
+        playSound(SOUND_HORROR_ON);
     }
     else
     {
@@ -182,12 +183,12 @@ void toggleHorror(Scene scenes[])
 // a bright flash, a short dark gap, a second flash that fades out.
 float lightningCurve(float t)
 {
-    if (t < 0.08f)
+    if (t < BOLT1_END)
         return 1.0f;                                  // first flash
-    if (t < 0.18f)
+    if (t < BOLT_GAP_END)
         return 0.0f;                                  // gap
-    if (t < 0.6f)
-        return 0.8f * (1.0f - (t - 0.18f) / 0.42f);   // second flash, fading out
+    if (t < BOLT2_END)
+        return BOLT2_STRENGTH * (1.0f - (t - BOLT_GAP_END) / (BOLT2_END - BOLT_GAP_END));   // second flash, fading out
     return 0.0f;
 }
 
@@ -198,7 +199,7 @@ void updateHorror(float dt, Scene scenes[])
         return;
 
     horrorTime += dt;
-    horrorAmount += dt / 2.0f;
+    horrorAmount += dt / HORROR_FADE_IN;
     if (horrorAmount > 1.0f)
         horrorAmount = 1.0f;
 
@@ -206,29 +207,29 @@ void updateHorror(float dt, Scene scenes[])
     flickerTimer -= dt;
     if (flickerTimer <= 0.0f)
     {
-        if (randomRange(0.0f, 1.0f) < 0.15f)
-            flickerTarget = randomRange(0.0f, 0.1f);    // sometimes almost a blackout
+        if (randomRange(0.0f, 1.0f) < FLICKER_BLACKOUT_CHANCE)
+            flickerTarget = randomRange(0.0f, FLICKER_BLACKOUT_MAX);    // sometimes almost a blackout
         else
-            flickerTarget = randomRange(0.6f, 1.0f);    // usually just unsteady
-        flickerTimer = randomRange(0.03f, 0.3f);
+            flickerTarget = randomRange(FLICKER_MIN, FLICKER_MAX);      // usually just unsteady
+        flickerTimer = randomRange(FLICKER_HOLD_MIN, FLICKER_HOLD_MAX);
     }
     flicker = flickerTarget;
 
     // 1b. each wall lamp flickers on its own. When horror starts they go out one after
-    //     another (lamp i is dark from 0.5 + 0.6*i seconds, for 0.8 seconds), then sputter back.
+    //     another (lamp i is dark from LAMP_OUT_FIRST + LAMP_OUT_GAP * i seconds), then sputter back.
     for (int i = 0; i < MAX_POINT_LIGHTS; i++)
     {
         lampTimer[i] -= dt;
         if (lampTimer[i] <= 0.0f)
         {
-            if (randomRange(0.0f, 1.0f) < 0.15f)
-                lampTarget[i] = randomRange(0.0f, 0.1f);
+            if (randomRange(0.0f, 1.0f) < FLICKER_BLACKOUT_CHANCE)
+                lampTarget[i] = randomRange(0.0f, FLICKER_BLACKOUT_MAX);
             else
-                lampTarget[i] = randomRange(0.5f, 1.0f);
-            lampTimer[i] = randomRange(0.03f, 0.4f);
+                lampTarget[i] = randomRange(LAMP_FLICKER_MIN, LAMP_FLICKER_MAX);
+            lampTimer[i] = randomRange(LAMP_HOLD_MIN, LAMP_HOLD_MAX);
         }
-        float outStart = 0.5f + 0.6f * i;
-        bool dyingOut = horrorTime > outStart && horrorTime < outStart + 0.8f;
+        float outStart = LAMP_OUT_FIRST + LAMP_OUT_GAP * i;
+        bool dyingOut = horrorTime > outStart && horrorTime < outStart + LAMP_OUT_TIME;
         lampFlicker[i] = dyingOut ? 0.0f : lampTarget[i];
     }
 
@@ -238,64 +239,64 @@ void updateHorror(float dt, Scene scenes[])
     if (lightningTimer <= 0.0f)
     {
         lightningAge = 0.0f;
-        lightningTimer = randomRange(10.0f, 25.0f);
+        lightningTimer = randomRange(LIGHTNING_EVERY_MIN, LIGHTNING_EVERY_MAX);
     }
     lightningAge += dt;
     lightning = lightningCurve(lightningAge);
-    if (lightningAge > 0.6f && lightningAge < 1.6f)
+    if (lightningAge > LIGHTNING_DARK_FROM && lightningAge < LIGHTNING_DARK_TO)
     {
-        flicker *= 0.15f;
+        flicker *= LIGHTNING_DARK;
         for (int i = 0; i < MAX_POINT_LIGHTS; i++)
-            lampFlicker[i] *= 0.15f;
+            lampFlicker[i] *= LIGHTNING_DARK;
     }
 
     // 1d. flashlight: an unsteady beam (two waves multiplied = an irregular wobble), and every
     //     6-14 seconds it stutters, goes out for a second, then sputters back on
-    flashFlicker = 0.9f + 0.1f * sin(horrorTime * 37.0f) * sin(horrorTime * 13.0f);
+    flashFlicker = (1.0f - FLASH_WOBBLE) + FLASH_WOBBLE * sin(horrorTime * FLASH_WOBBLE_SPEED1) * sin(horrorTime * FLASH_WOBBLE_SPEED2);
     flashDieTimer -= dt;
     if (flashDieTimer <= 0.0f)
     {
         flashDeadAge = 0.0f;
-        flashDieTimer = randomRange(6.0f, 14.0f);
+        flashDieTimer = randomRange(FLASH_DIE_EVERY_MIN, FLASH_DIE_EVERY_MAX);
     }
     flashDeadAge += dt;
-    if (flashDeadAge < 0.4f)
+    if (flashDeadAge < FLASH_STUTTER_TIME)
     {
-        // stutter: on and off every 0.05 seconds
-        if (fmod(flashDeadAge, 0.1f) < 0.05f)
-            flashFlicker = 0.2f;
+        // stutter: off for the first half of every blink
+        if (fmod(flashDeadAge, FLASH_STUTTER_BLINK) < FLASH_STUTTER_BLINK / 2.0f)
+            flashFlicker = FLASH_STUTTER_LEVEL;
     }
-    else if (flashDeadAge < 1.4f)
+    else if (flashDeadAge < FLASH_DEAD_END)
         flashFlicker = 0.0f;           // dead
-    else if (flashDeadAge < 1.6f)
-        flashFlicker = 0.5f;           // weakly back on
+    else if (flashDeadAge < FLASH_WEAK_END)
+        flashFlicker = FLASH_WEAK_LEVEL;   // weakly back on
 
     // 2. colors fade to a dim blood red, and the darkness closes in
-    colorShift = glm::mix(glm::vec3(1.0f), glm::vec3(1.0f, 0.35f, 0.3f), horrorAmount);
-    extraFog = 0.08f * horrorAmount;
+    colorShift = glm::mix(glm::vec3(1.0f), HORROR_COLOR, horrorAmount);
+    extraFog = HORROR_EXTRA_FOG * horrorAmount;
 
     // 2b. screen: colors drain to grey (blood stays red), more grain, and the dark-red edges
     //     pulse with a heartbeat. A heartbeat is two beats close together ("lub-dub"):
     //     phase goes 0..1 each beat; each beat is a short bump (exp of minus a square).
-    desaturate = 0.75f * horrorAmount;
-    grainAmount = BASE_GRAIN + 0.035f * horrorAmount;
+    desaturate = HORROR_DESATURATE * horrorAmount;
+    grainAmount = BASE_GRAIN + HORROR_EXTRA_GRAIN * horrorAmount;
     float phase = fmod(horrorTime, HEARTBEAT) / HEARTBEAT;
-    float lub = exp(-pow(phase / 0.06f, 2.0f));
-    float dub = 0.6f * exp(-pow((phase - 0.25f) / 0.06f, 2.0f));
-    vignetteStrength = BASE_VIGNETTE + (0.35f + 0.2f * (lub + dub)) * horrorAmount;
-    vignetteColor = glm::vec3(0.12f, 0.0f, 0.0f) * horrorAmount;
+    float lub = exp(-pow(phase / BEAT_WIDTH, 2.0f));
+    float dub = DUB_STRENGTH * exp(-pow((phase - DUB_DELAY) / BEAT_WIDTH, 2.0f));
+    vignetteStrength = BASE_VIGNETTE + (HORROR_VIGNETTE + HEARTBEAT_VIGNETTE * (lub + dub)) * horrorAmount;
+    vignetteColor = HORROR_VIGNETTE_COLOR * horrorAmount;
 
     // 3. the surgical lamp's light swings slowly (its shadows swing with it)
-    spotDirOffset = glm::vec3(0.25f * sin(0.8f * horrorTime), 0.0f, 0.15f * sin(0.6f * horrorTime));
+    spotDirOffset = glm::vec3(SPOT_SWAY_X * sin(SPOT_SWAY_X_SPEED * horrorTime), 0.0f, SPOT_SWAY_Z * sin(SPOT_SWAY_Z_SPEED * horrorTime));
 
-    // 4. jolt: every 3-6 seconds the camera shakes hard, then calms down over 0.3 seconds
+    // 4. jolt: every few seconds the camera shakes hard, then calms down
     joltTimer -= dt;
     if (joltTimer <= 0.0f)
     {
         joltStrength = 1.0f;
-        joltTimer = randomRange(3.0f, 6.0f);
+        joltTimer = randomRange(JOLT_EVERY_MIN, JOLT_EVERY_MAX);
     }
-    joltStrength -= dt / 0.3f;
+    joltStrength -= dt / JOLT_CALM_TIME;
     if (joltStrength < 0.0f)
         joltStrength = 0.0f;
 
@@ -325,14 +326,14 @@ glm::mat4 horrorShake()
         return glm::mat4(1.0f);
 
     // constant shake: two fast waves added together look less regular than one
-    float x = 0.012f * sin(horrorTime * 23.0f) + 0.006f * sin(horrorTime * 41.0f);
-    float y = 0.010f * sin(horrorTime * 29.0f + 1.0f);
+    float x = SHAKE_X1 * sin(horrorTime * SHAKE_X1_SPEED) + SHAKE_X2 * sin(horrorTime * SHAKE_X2_SPEED);
+    float y = SHAKE_Y * sin(horrorTime * SHAKE_Y_SPEED + 1.0f);
     // the jolt adds a much bigger shake while it lasts
-    x += joltStrength * 0.05f * sin(horrorTime * 60.0f);
-    y += joltStrength * 0.04f * sin(horrorTime * 53.0f);
-    // nervous breathing: a slow rise and fall (one breath every 4 seconds) with a slight sway
-    y += 0.015f * sin(horrorTime * 6.2832f / 4.0f);
-    x += 0.006f * sin(horrorTime * 6.2832f / 8.0f);
+    x += joltStrength * JOLT_X * sin(horrorTime * JOLT_X_SPEED);
+    y += joltStrength * JOLT_Y * sin(horrorTime * JOLT_Y_SPEED);
+    // nervous breathing: a slow rise and fall with a slight sway
+    y += NERVOUS_BREATH * sin(horrorTime * TWO_PI / NERVOUS_BREATH_PERIOD);
+    x += NERVOUS_SWAY * sin(horrorTime * TWO_PI / NERVOUS_SWAY_PERIOD);
 
     return glm::translate(glm::mat4(1.0f), glm::vec3(x, y, 0.0f));
 }

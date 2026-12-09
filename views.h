@@ -22,6 +22,7 @@
 #include <glm/gtc/matrix_transform.hpp>
 #include "scene.h"
 #include "player.h"
+#include "config.h"
 
 glm::mat4 makeModelMat(const SceneObject& obj);   // defined in main.cpp (translate, rotate, scale)
 
@@ -35,8 +36,7 @@ enum ViewMode
 
 ViewMode viewMode = VIEW_PERSP;
 
-const float CAM_OUTSIDE = 1.0f;   // how far outside the room the orthographic cameras sit
-const float WALL_CUT = 0.25f;     // how far into the room the near plane cuts (removes the nearest wall/ceiling)
+// CAM_OUTSIDE, WALL_CUT and the rest of these cameras' settings: config.h, section 5
 
 // The box around everything in a scene (the room's walls, floor and ceiling).
 struct RoomBox
@@ -75,11 +75,11 @@ void computeRoomBox(RoomBox& box, const Scene& sc)
         }
     }
 
-    // an empty scene: use the walking bounds and a 3 m tall room
+    // an empty scene: use the walking bounds and a EMPTY_ROOM_HEIGHT tall room
     if (!found)
     {
         box.lo = glm::vec3(sc.minX, 0.0f, sc.minZ);
-        box.hi = glm::vec3(sc.maxX, 3.0f, sc.maxZ);
+        box.hi = glm::vec3(sc.maxX, EMPTY_ROOM_HEIGHT, sc.maxZ);
     }
 }
 
@@ -121,20 +121,20 @@ void viewButtonCamera(const RoomBox& box, glm::mat4& view, glm::mat4& projection
         // above the ceiling, looking straight down; the back wall (-z) is at the top of the screen
         eye = glm::vec3(center.x, box.hi.y + CAM_OUTSIDE, center.z);
         view = glm::lookAt(eye, glm::vec3(center.x, box.lo.y, center.z), glm::vec3(0.0f, 0.0f, -1.0f));
-        projection = orthoFill(size.x, size.z, CAM_OUTSIDE + WALL_CUT, CAM_OUTSIDE + size.y + 1.0f);
+        projection = orthoFill(size.x, size.z, CAM_OUTSIDE + WALL_CUT, CAM_OUTSIDE + size.y + VIEW_FAR_EXTRA);
     }
     if (viewMode == VIEW_FRONT)
     {
         // outside the door wall (+z), looking into the room
         eye = glm::vec3(center.x, center.y, box.hi.z + CAM_OUTSIDE);
         view = glm::lookAt(eye, glm::vec3(center.x, center.y, box.lo.z), glm::vec3(0.0f, 1.0f, 0.0f));
-        projection = orthoFill(size.x, size.y, CAM_OUTSIDE + WALL_CUT, CAM_OUTSIDE + size.z + 1.0f);
+        projection = orthoFill(size.x, size.y, CAM_OUTSIDE + WALL_CUT, CAM_OUTSIDE + size.z + VIEW_FAR_EXTRA);
     }
     if (viewMode == VIEW_SIDE)
     {
         // outside the right wall (+x), looking into the room
         eye = glm::vec3(box.hi.x + CAM_OUTSIDE, center.y, center.z);
         view = glm::lookAt(eye, glm::vec3(box.lo.x, center.y, center.z), glm::vec3(0.0f, 1.0f, 0.0f));
-        projection = orthoFill(size.z, size.y, CAM_OUTSIDE + WALL_CUT, CAM_OUTSIDE + size.x + 1.0f);
+        projection = orthoFill(size.z, size.y, CAM_OUTSIDE + WALL_CUT, CAM_OUTSIDE + size.x + VIEW_FAR_EXTRA);
     }
 }

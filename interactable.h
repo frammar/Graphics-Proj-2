@@ -1,6 +1,7 @@
 #pragma once
 
 #include <glm/glm.hpp>
+#include "config.h"
 
 // The kinds of animation an interactable object can play.
 enum AnimationType
@@ -17,14 +18,14 @@ struct Interactable
 {
     int objectIndex = -1;         // which object in Scene::objects this refers to
 
-    float range = 2.0f;           // max distance from the player to trigger
-    float viewAngle = 30.0f;      // max angle (degrees) between where the player looks and the object
+    float range = INTERACT_DEFAULT_RANGE;      // max distance from the player to trigger
+    float viewAngle = INTERACT_DEFAULT_ANGLE;  // max angle (degrees) between where the player looks and the object
 
     glm::vec3 cameraPosition = glm::vec3(0.0f);  // where the camera moves to during the interaction
     glm::vec3 cameraTarget = glm::vec3(0.0f);    // what the camera looks at (the object)
 
     AnimationType animation = ANIM_ROTATE;
-    float duration = 3.0f;        // seconds the interaction lasts
+    float duration = INTERACT_DEFAULT_DURATION;   // seconds the interaction lasts
     float timer = 0.0f;           // time since the interaction started
     bool active = false;          // true while the interaction is playing
 
@@ -55,7 +56,7 @@ struct Interactable
     // to draw the player to it (e.g. the TV at the start of the game, the heartbeat on the monitor)
     bool attract = false;
     float attractTimer = 0.0f;
-    float attractPeriod = 4.0f;
+    float attractPeriod = INTERACT_DEFAULT_ATTRACT;
     int attractObject = -1;       // object shown during the blinks (-1 = only the glow)
     glm::vec3 attractColor = glm::vec3(1.0f);
     const char* attractSound = nullptr;
@@ -93,7 +94,7 @@ struct Interactable
     // away from the player. E only works while it is down: it stands back up and stays up, and it can
     // fall again once the player has walked away.
     float knockRange = 0.0f;      // 0 = never falls
-    float knockLift = 0.25f;      // half the object's thickness, so it lies on the floor instead of in it
+    float knockLift = INTERACT_DEFAULT_KNOCK_LIFT;   // half the object's thickness, so it lies on the floor instead of in it
     bool knockedDown = false;
     bool knockArmed = true;       // false right after it was stood up, until the player walks away
     float knockTimer = 0.0f;      // seconds since it started falling
@@ -104,7 +105,7 @@ struct Interactable
     // door settings (only used when isDoor is true). The door model's origin must be on its hinge,
     // so turning it around y swings it like a real door.
     bool isDoor = false;
-    float openAngle = -100.0f;    // swing in degrees when the player is on the camera's side; flipped from the other side
+    float openAngle = INTERACT_DEFAULT_OPEN_ANGLE;   // swing in degrees when the player is on the camera's side; flipped from the other side
     bool locked = false;          // a locked door only rattles
     int keyNeeded = -1;           // key number that unlocks it (-1 = no key opens it)
     int targetScene = -1;         // scene to go to after walking through (-1 = stay in this scene)

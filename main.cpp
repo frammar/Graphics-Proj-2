@@ -6,6 +6,7 @@
 #include <glm/gtc/matrix_transform.hpp>
 #include <glm/gtc/type_ptr.hpp>
 
+#include "config.h"
 #include "camera.h"
 #include "shader.h"
 #include "model.h"
@@ -20,14 +21,12 @@
 #include "interaction.h"
 #include "ui.h"
 
-const int scrW = 1280, SCR_HEIGHT = 720;
-
 float deltaTime = 0.0f, last_frame = 0.0f;
 
 Scene scenes[2];
 CollisionGrid grids[2];    // which floor cells each scene's models block (see collision.h)
 RoomBox rooms[2];          // box around each scene, used to frame the view buttons' cameras (see views.h)
-int curScene = 0;          // the game starts in the reception (lobby)
+int curScene = START_SCENE;   // the scene the game starts in (config.h)
 
 Player player;
 int highlighted = -1;      // object the player could interact with right now (drawn a bit brighter)
@@ -44,16 +43,16 @@ void switchScene(int n)
 
 void processInput(GLFWwindow* window)
 {
-    if (glfwGetKey(window, GLFW_KEY_ESCAPE) == GLFW_PRESS)
+    if (glfwGetKey(window, KEY_QUIT) == GLFW_PRESS)
         glfwSetWindowShouldClose(window, true);
 
     // scene keys: 1 = lobby, 2 = surgery (any time, any order)
-    if (glfwGetKey(window, GLFW_KEY_1) == GLFW_PRESS && curScene != 0) switchScene(0);
-    if (glfwGetKey(window, GLFW_KEY_2) == GLFW_PRESS && curScene != 1) switchScene(1);
+    if (glfwGetKey(window, KEY_SCENE_LOBBY) == GLFW_PRESS && curScene != 0) switchScene(0);
+    if (glfwGetKey(window, KEY_SCENE_SURGERY) == GLFW_PRESS && curScene != 1) switchScene(1);
 
     // E starts an interaction, only on the frame it is pressed (holding it does nothing more),
     // and only with an object the player is close to and looking at
-    bool eDown = glfwGetKey(window, GLFW_KEY_E) == GLFW_PRESS;
+    bool eDown = glfwGetKey(window, KEY_INTERACT) == GLFW_PRESS;
     if (eDown && !eWasDown && inter.active < 0)
     {
         int i = findInteractable(scenes[curScene], player);
@@ -67,18 +66,18 @@ void processInput(GLFWwindow* window)
         return;
 
     int f = 0, s = 0;
-    if (glfwGetKey(window, GLFW_KEY_W) == GLFW_PRESS) f += 1;
-    if (glfwGetKey(window, GLFW_KEY_S) == GLFW_PRESS) f -= 1;
-    if (glfwGetKey(window, GLFW_KEY_D) == GLFW_PRESS) s += 1;
-    if (glfwGetKey(window, GLFW_KEY_A) == GLFW_PRESS) s -= 1;
+    if (glfwGetKey(window, KEY_FORWARD) == GLFW_PRESS) f += 1;
+    if (glfwGetKey(window, KEY_BACK) == GLFW_PRESS) f -= 1;
+    if (glfwGetKey(window, KEY_RIGHT) == GLFW_PRESS) s += 1;
+    if (glfwGetKey(window, KEY_LEFT) == GLFW_PRESS) s -= 1;
     move_player(player, f, s, deltaTime, grids[curScene]);
     keepInside(player, scenes[curScene]);
 
     int turnYaw = 0, turn_pitch = 0;
-    if (glfwGetKey(window, GLFW_KEY_RIGHT) == GLFW_PRESS) turnYaw += 1;
-    if (glfwGetKey(window, GLFW_KEY_LEFT) == GLFW_PRESS) turnYaw -= 1;
-    if (glfwGetKey(window, GLFW_KEY_UP) == GLFW_PRESS) turn_pitch += 1;
-    if (glfwGetKey(window, GLFW_KEY_DOWN) == GLFW_PRESS) turn_pitch -= 1;
+    if (glfwGetKey(window, KEY_TURN_RIGHT) == GLFW_PRESS) turnYaw += 1;
+    if (glfwGetKey(window, KEY_TURN_LEFT) == GLFW_PRESS) turnYaw -= 1;
+    if (glfwGetKey(window, KEY_LOOK_UP) == GLFW_PRESS) turn_pitch += 1;
+    if (glfwGetKey(window, KEY_LOOK_DOWN) == GLFW_PRESS) turn_pitch -= 1;
     TurnPlayer(player, turnYaw, turn_pitch, deltaTime);
 }
 
@@ -87,31 +86,33 @@ void key_callback(GLFWwindow* window, int key, int scancode, int action, int mod
     if (action != GLFW_PRESS) return;
 
     // horror and light keys work at any time, even during an interaction
-    if (key == GLFW_KEY_H)
+    if (key == KEY_HORROR)
         toggleHorror(scenes);
-    if (key == GLFW_KEY_L)
+    if (key == KEY_LAMPS)
         lampsOn = !lampsOn;
-    if (key == GLFW_KEY_F)
+    if (key == KEY_FLASHLIGHT)
         flashlightOn = !flashlightOn;
-    if (key == GLFW_KEY_LEFT_BRACKET && lightLevel > 0.05f)
-        lightLevel -= 0.1f;
-    if (key == GLFW_KEY_RIGHT_BRACKET && lightLevel < 1.45f)
-        lightLevel += 0.1f;
-    if (key == GLFW_KEY_K)
+    if (key == KEY_DIMMER && lightLevel > LIGHT_LEVEL_MIN)
+        lightLevel -= LIGHT_LEVEL_STEP;
+    if (key == KEY_BRIGHTER && lightLevel < LIGHT_LEVEL_MAX)
+        lightLevel += LIGHT_LEVEL_STEP;
+    if (key == KEY_CONTROLS)
+        showControls = !showControls;   // the controls list (ui.h)
+    if (key == KEY_SPOT_COLOR)
         spotColorIndex = (spotColorIndex + 1) % NUM_SPOT_COLORS;
 
     if (inter.active >= 0) return;   // no camera switch in the middle of an interaction
 
     // view buttons: 3 top, 4 front, 5 side, 6 perspective (the player's view; again = first/third person)
-    if (key == GLFW_KEY_3) pressViewButton(VIEW_TOP, player);
-    if (key == GLFW_KEY_4) pressViewButton(VIEW_FRONT, player);
-    if (key == GLFW_KEY_5) pressViewButton(VIEW_SIDE, player);
-    if (key == GLFW_KEY_6) pressViewButton(VIEW_PERSP, player);
+    if (key == KEY_VIEW_TOP)   pressViewButton(VIEW_TOP, player);
+    if (key == KEY_VIEW_FRONT) pressViewButton(VIEW_FRONT, player);
+    if (key == KEY_VIEW_SIDE)  pressViewButton(VIEW_SIDE, player);
+    if (key == KEY_VIEW_PERSP) pressViewButton(VIEW_PERSP, player);
 
-    if (key == GLFW_KEY_P)
+    if (key == KEY_THIRD_PERSON)
         player.thirdPerson = !player.thirdPerson;
 
-    if (key == GLFW_KEY_O)
+    if (key == KEY_SHADOWS)
         shadowsOn = !shadowsOn;
 }
 
@@ -151,7 +152,7 @@ void draw_scene(Scene& sc, Shader& shader)
         if (i != activeObj)
             tint *= 1.0f - inter.worldFade;
         // the object you can press E on glows at its edges, pulsing slowly
-        shader.setFloat("highlight", i == highlighted ? 0.55f + 0.25f * sin((float)glfwGetTime() * 5.0f) : 0.0f);
+        shader.setFloat("highlight", i == highlighted ? HIGHLIGHT_PULSE_MIN + HIGHLIGHT_PULSE_AMOUNT * sin((float)glfwGetTime() * HIGHLIGHT_PULSE_SPEED) : 0.0f);
         shader.setVec3("tint", tint);
         shader.setMat4("model", makeModelMat(o));
         o.model->Draw(shader);
@@ -161,11 +162,11 @@ void draw_scene(Scene& sc, Shader& shader)
 int main() {
     if (!glfwInit()) return -1;
 
-    glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 4);
-    glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 3);
+    glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, GL_VERSION_MAJOR);
+    glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, GL_VERSION_MINOR);
     glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_CORE_PROFILE);
 
-    GLFWwindow* window = glfwCreateWindow(scrW, SCR_HEIGHT, "Abandoned Hospital", nullptr, nullptr);
+    GLFWwindow* window = glfwCreateWindow(WINDOW_WIDTH, WINDOW_HEIGHT, WINDOW_TITLE, nullptr, nullptr);
     if (!window) {
         std::cerr << "Failed to create window\n";
         glfwTerminate();
@@ -184,7 +185,7 @@ int main() {
     glfwGetFramebufferSize(window, &fbW, &fb_h);
     glViewport(0, 0, fbW, fb_h);
     glEnable(GL_DEPTH_TEST);
-    glfwSwapInterval(1);
+    glfwSwapInterval(VSYNC_INTERVAL);
 
     Shader ourShader("shaders/lighting.vert", "shaders/lighting.frag");
     Shader shadowShader("shaders/shadow.vert", "shaders/shadow.frag");
@@ -199,7 +200,7 @@ int main() {
     buildCollisionGrid(grids[1], scenes[1]);
     initHorror(scenes);
 
-    player.model = new Model("models/player/security_guard/security_guard.obj");
+    player.model = new Model(PLAYER_MODEL);
     player.position = scenes[curScene].gameStart;     // the game begins walking in through the lobby's entrance
     player.yaw = scenes[curScene].gameStartYaw;
     computeRoomBox(rooms[0], scenes[0]);
@@ -255,7 +256,7 @@ int main() {
         ourShader.use();
 
         float aspect = (fb_h > 0) ? (float)fbW / (float)fb_h : 1.0f;
-        glm::mat4 Projection = glm::perspective(glm::radians(FOV_deg), aspect, 0.1f, 100.0f);
+        glm::mat4 Projection = glm::perspective(glm::radians(FOV_deg), aspect, NEAR_PLANE, FAR_PLANE);
         updateThirdPersonCam(player, sc, deltaTime);   // glide the shoulder camera (player.h)
         glm::mat4 view = PlayerView(player, sc);
         // Top, Front or Side is on: use its camera instead (an interaction still uses its own camera)

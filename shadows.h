@@ -8,6 +8,7 @@
 #include "shader.h"
 #include "scene.h"
 #include "lights.h"
+#include "config.h"
 
 // Shadows for the spotlight (shadow mapping, LearnOpenGL "Advanced Lighting -> Shadows").
 // Pass 1: draw the scene from the lamp into a depth texture (the "shadow map"):
@@ -15,13 +16,11 @@
 // Pass 2: the normal drawing. lighting.frag checks if something closer to the lamp
 //         blocks each pixel; if so, that pixel gets no spotlight.
 
-const int SHADOW_SIZE = 2048;   // shadow map width and height in pixels (bigger = sharper shadows)
-const int SHADOW_UNIT = 10;     // texture unit for the shadow map. mesh.h uses units 0, 1, 2... for
-                                // each model's own textures, so a high unit is never overwritten
+// SHADOW_SIZE, SHADOW_UNIT and the lamp camera's settings: config.h, section 9
 
 unsigned int shadowFBO = 0;     // framebuffer we draw into during pass 1
 unsigned int shadowMap = 0;     // its depth texture
-bool shadowsOn = true;          // toggled with the O key
+bool shadowsOn = START_SHADOWS_ON;   // toggled with the O key
 
 // Create the depth texture and the framebuffer. Call once, before the main loop.
 void initShadowMap()
@@ -62,8 +61,8 @@ glm::mat4 spotLightSpace(const Scene& sc)
     if (std::abs(dir.y) > 0.99f)
         up = glm::vec3(0.0f, 0.0f, 1.0f);
 
-    // 60 degrees: a bit wider than the spotlight's outer cone (2 x 28 = 56 degrees)
-    glm::mat4 projection = glm::perspective(glm::radians(60.0f), 1.0f, 0.1f, 8.0f);
+    // a bit wider than the spotlight's outer cone
+    glm::mat4 projection = glm::perspective(glm::radians(SHADOW_FOV_DEG), 1.0f, SHADOW_NEAR, SHADOW_FAR);
     glm::mat4 view = glm::lookAt(pos, pos + dir, up);
     return projection * view;
 }
@@ -94,4 +93,6 @@ void useShadowMap(Shader& s, const glm::mat4& lightSpace)
     s.setInt("shadowMap", SHADOW_UNIT);
     s.setMat4("lightSpaceMatrix", lightSpace);
     s.setInt("shadowsOn", shadowsOn ? 1 : 0);
+    s.setFloat("shadowBias", SHADOW_BIAS);
+    s.setFloat("shadowMinBias", SHADOW_MIN_BIAS);
 }
