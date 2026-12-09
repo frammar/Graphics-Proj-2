@@ -1,0 +1,6 @@
+newmtl broken_jar
+Ka 1 1 1
+Kd 1 1 1
+Ks 0.6 0.6 0.6
+Ns 200
+map_Kd broken_jar.png
