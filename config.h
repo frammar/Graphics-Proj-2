@@ -229,8 +229,13 @@ glm::vec3 spotColors[NUM_SPOT_COLORS] = {
     glm::vec3(0.4f, 1.0f, 0.4f),    // sickly green
     glm::vec3(0.4f, 0.6f, 1.0f)     // cold blue
 };
-const float SPOT_INNER_DEG = 18.0f;       // full brightness inside this angle
-const float SPOT_OUTER_DEG = 25.0f;       // fades out by this angle
+// cone of each scene's spotlight: full brightness inside the inner angle, faded out by the outer one.
+// The lobby's stays narrow so it lights the desk middle and not the note on the counter.
+float sceneSpotInner[2] = { 18.0f, 22.0f };
+float sceneSpotOuter[2] = { 25.0f, 32.0f };
+float sceneSpotStrength[2] = { 1.0f, 1.8f };   // lobby desk lamp, surgical lamp (a strong operating light)
+const float SPOT_DEAD_LEVEL = 0.15f;      // the surgical lamp before it comes on: lenses this bright, no light
+const float SPOT_BLINK_LEVEL = 0.25f;     // between its blinks while it flickers
 // about 70% strength at the table, 1.8 units below the lamp (LearnOpenGL table, 32 units row)
 const float SPOT_LINEAR = 0.14f;
 const float SPOT_QUADRATIC = 0.07f;
@@ -263,8 +268,8 @@ const glm::vec3 FOG_COLOR = glm::vec3(0.005f, 0.005f, 0.008f);   // almost black
 const int   SHADOW_SIZE = 2048;           // shadow map width and height in pixels (bigger = sharper shadows)
 const int   SHADOW_UNIT = 10;             // texture unit for the shadow map. mesh.h uses units 0, 1, 2... for
                                           // each model's own textures, so a high unit is never overwritten
-// 60 degrees: a bit wider than the spotlight's outer cone (2 x 28 = 56 degrees)
-const float SHADOW_FOV_DEG = 60.0f;
+// a bit wider than the spotlight's outer cone (2 x 32 = 64 degrees)
+const float SHADOW_FOV_DEG = 70.0f;
 const float SHADOW_NEAR = 0.1f;
 const float SHADOW_FAR = 8.0f;
 // bias: a small offset so a surface doesn't shadow itself (stripy "shadow acne")
@@ -333,6 +338,11 @@ const float FLASH_DEAD_END = 1.4f;        // then dead until this many seconds
 const float FLASH_WEAK_END = 1.6f;        // then weakly back on until this many seconds
 const float FLASH_WEAK_LEVEL = 0.5f;
 
+// lobby TVs: the error screen keeps cutting to a red "PATIENT 7 IS AWAKE"
+const float TV_GLITCH_FIRST = 1.0f;       // seconds into horror before the first cut
+const float TV_NORMAL_MIN = 0.6f, TV_NORMAL_MAX = 2.5f;    // seconds the error screen stays between cuts
+const float TV_HORROR_MIN = 0.15f, TV_HORROR_MAX = 0.8f;   // seconds each cut lasts
+
 // colors and darkness
 const glm::vec3 HORROR_COLOR = glm::vec3(1.0f, 0.35f, 0.3f);   // every lamp turns this dim blood red
 const float HORROR_EXTRA_FOG = 0.08f;     // added to the darkness
@@ -399,6 +409,13 @@ const float RATTLE_SPEED = 30.0f;
 
 // pickups (keys): rise a little while turning once
 const float PICKUP_RISE = 0.25f;
+// things that drop out (the torn note from the vending machine, the key from the drawer)
+const float DROP_AT = 0.4f;                   // part of the animation after which it falls out
+const float DROP_FALL_TIME = 0.45f;           // seconds to hit the floor
+const float DROP_LOOK_TIME = 0.6f;            // seconds for the camera to turn down to it
+// things lifted up to the camera (the wristband) get a soft light from the viewer while held
+const glm::vec3 PICKUP_LIGHT_COLOR = glm::vec3(1.0f, 0.95f, 0.85f);
+const float PICKUP_LIGHT_STRENGTH = 1.2f;
 
 // flashes and attract blinks: the event light in front of the object
 const float EVENT_LIGHT_OFFSET = 0.7f;        // how far in front of the object (toward its camera)
@@ -410,7 +427,6 @@ const float BLINK2_START = 0.2f, BLINK2_END = 0.45f;   // second blink
 const float KNOCK_TIME = 0.9f;                // seconds to fall over, including the little bounce
 const float KNOCK_FALL_TIME = 0.6f;           // falling part
 const float KNOCK_BOUNCE = 0.08f;             // size of the bounce
-const float KNOCK_REARM = 0.5f;               // walk this far past knockRange before it can fall again
 
 // automatic moves
 const float AUTO_SEE_HEIGHT = 0.5f;           // "is the player looking at it" aims this high above the object

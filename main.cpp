@@ -37,6 +37,8 @@ void switchScene(int n)
 {
     cancelInteraction(scenes[curScene]);
     curScene = n;
+    for (Interactable& it : scenes[n].interactables)
+        it.knockArmed = true;   // the wet floor sign can fall once per visit
     player.position = scenes[n].playerStart;
     player.yaw = scenes[n].playerStartYaw;
 }
@@ -47,8 +49,9 @@ void processInput(GLFWwindow* window)
         glfwSetWindowShouldClose(window, true);
 
     // scene keys: 1 = lobby, 2 = surgery (any time, any order)
-    if (glfwGetKey(window, KEY_SCENE_LOBBY) == GLFW_PRESS && curScene != 0) switchScene(0);
-    if (glfwGetKey(window, KEY_SCENE_SURGERY) == GLFW_PRESS && curScene != 1) switchScene(1);
+    bool playing = gameOverTime < 0.0f;   // after GAME OVER the zombie scene stays on screen
+    if (glfwGetKey(window, KEY_SCENE_LOBBY) == GLFW_PRESS && curScene != 0 && playing) switchScene(0);
+    if (glfwGetKey(window, KEY_SCENE_SURGERY) == GLFW_PRESS && curScene != 1 && playing) switchScene(1);
 
     // E starts an interaction, only on the frame it is pressed (holding it does nothing more),
     // and only with an object the player is close to and looking at
@@ -220,6 +223,11 @@ int main() {
 
         updateInteraction(scenes[curScene], deltaTime);
         updateAutomatic(scenes[curScene], player, deltaTime);
+        if (gameOverTime >= 0.0f && !horrorOn)
+        {
+            toggleHorror(scenes);   // GAME OVER: the horror effects come on at once, no fade-in
+            horrorAmount = 1.0f;
+        }
         if (collisionChanged)   // something was moved for good (e.g. the tray across the door)
         {
             buildCollisionGrid(grids[curScene], scenes[curScene]);

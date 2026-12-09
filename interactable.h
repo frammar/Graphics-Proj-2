@@ -60,6 +60,16 @@ struct Interactable
     int attractObject = -1;       // object shown during the blinks (-1 = only the glow)
     glm::vec3 attractColor = glm::vec3(1.0f);
     const char* attractSound = nullptr;
+    bool attractPulse = false;    // true: a slow, smooth glow that swells and fades, instead of two quick blinks
+    float attractStrength = EVENT_LIGHT_STRENGTH;
+    glm::vec3 attractLight = glm::vec3(0.0f);   // where the glow sits (0 = just in front of cameraTarget)
+    // drop: the first time, revealObject falls from revealDropFrom to its place in the middle of the
+    // animation (instead of just appearing at the end), and the camera turns down to revealLook to watch it
+    glm::vec3 revealDropFrom = glm::vec3(0.0f);   // 0 = no drop
+    glm::vec3 revealLook = glm::vec3(0.0f);
+    glm::vec3 revealRest = glm::vec3(0.0f);       // (set by the code) where the revealed object lands
+    bool attractSpot = false;     // the scene's spotlight is this object's light: dead until `needs` is done,
+                                  // flickers with the blinks while it calls the player, steady once used
 
     // stays: ANIM_TRANSLATE moves once by `amount` and keeps the new position, instead of going out and
     // back; it can only be used once (e.g. pushing the wheelchair back where it belongs)

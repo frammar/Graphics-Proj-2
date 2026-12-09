@@ -67,11 +67,11 @@ void buildSurgery(Scene& s)
     s.objects.push_back({ curtain,  glm::vec3(-1.6466f, 0.0f, -3.7566f), glm::vec3(0.0f),             glm::vec3(1.0f)   }); // 5
 
     // oxygen rack (eight tanks) on the back wall
-    s.objects.push_back({ oxygen,   glm::vec3( 3.225f, 0.0f,  -5.3f),  glm::vec3(0.0f),               glm::vec3(1.0f)   }); // 6
-    s.objects.push_back({ wheel,    glm::vec3( 3.2f,  0.0f,   -3.9f),  glm::vec3(0.0f),               glm::vec3(0.8f)   }); // 7 (parked by the tanks)
+    s.objects.push_back({ oxygen,   glm::vec3( 4.4f,  0.0f,    1.4f),  glm::vec3(0.0f, 90.0f, 0.0f),  glm::vec3(1.0f)   }); // 6 (against the +X wall, out in the open)
+    s.objects.push_back({ wheel,    glm::vec3( 3.4f,  0.0f,   -0.6f),  glm::vec3(0.0f),               glm::vec3(0.8f)   }); // 7 (parked out in the open, by the +X wall)
 
     // sofa, seat facing the door
-    s.objects.push_back({ sofa,     glm::vec3( 2.9f,  0.0f,   -0.9f),  glm::vec3(0.0f, 270.0f, 0.0f), glm::vec3(6.0f)   }); // 8
+    s.objects.push_back({ sofa,     glm::vec3( 2.9f,  0.0f,   -3.9f),  glm::vec3(0.0f, 270.0f, 0.0f), glm::vec3(6.0f)   }); // 8 (in front of the tanks)
 
     // recovery corner: the bed's head is against the door wall so the patient looks at the sofa
     s.objects.push_back({ bed,      glm::vec3( 3.6f,  0.708f,  4.35f), glm::vec3(0.0f, 270.0f, 0.0f), glm::vec3(0.6f)   }); // 9
@@ -100,7 +100,7 @@ void buildSurgery(Scene& s)
     s.objects.push_back({ flatline, glm::vec3( 0.65f, 0.09f,  -5.1f),  glm::vec3(0.0f, 180.0f, 0.0f), glm::vec3(0.02f), glm::vec3(1.0f), false }); // 20
 
     // left where the wheelchair stood once it is pushed back (label toward the room)
-    s.objects.push_back({ wrist,    glm::vec3( 2.0f,  0.015f, -2.4f),  glm::vec3(0.0f),               glm::vec3(2.2f),  glm::vec3(1.0f), false }); // 21
+    s.objects.push_back({ wrist,    glm::vec3( 0.6f,  0.015f, -1.4f),  glm::vec3(0.0f),               glm::vec3(2.2f),  glm::vec3(1.0f), false }); // 21
     // where the jar lands when it falls off the cabinet
     s.objects.push_back({ broken,   glm::vec3( 1.75f, 0.0f,    4.75f), glm::vec3(0.0f, 30.0f, 0.0f),  glm::vec3(1.0f),  glm::vec3(1.0f), false }); // 22
     // the ending: placed where the player stands when it happens
@@ -154,6 +154,7 @@ void buildSurgery(Scene& s)
     lampI.attractPeriod = 1.3f;
     lampI.attractColor = glm::vec3(1.0f, 0.95f, 0.8f);
     lampI.attractSound = "sounds/lamp_buzz.wav";
+    lampI.attractSpot = true;           // the room's operating light is dead until now; it sputters with the buzz
     s.interactables.push_back(lampI);
 
     // heart monitor (color): beats green by itself when you come in (the first thing to check);
@@ -174,31 +175,33 @@ void buildSurgery(Scene& s)
     monitorI.attractPeriod = 1.0f;
     monitorI.attractColor = glm::vec3(0.2f, 1.0f, 0.35f);
     monitorI.attractSound = "sounds/heartbeat.wav";
+    monitorI.attractStrength = 1.6f;    // a strong green pulse on the wall and floor around it
+    monitorI.attractLight = glm::vec3(0.65f, 1.3f, -4.7f);   // just in front of the screen
     s.interactables.push_back(monitorI);
 
-    // once the patient flatlines, the wheelchair rolls out from the tanks on its own, into the middle of
-    // the room. It waits until the player is out of the curtains and looking its way, so it's seen moving.
+    // once the patient flatlines, the wheelchair rolls on its own from the +X wall straight at the
+    // opening in the curtains (x -1.2..-0.4), stopping just beside it. It waits until the player is out of the curtains and looking its way, so it's seen moving.
     Interactable wheelRollI;
     wheelRollI.objectIndex = 7;
     wheelRollI.automatic = true;
     wheelRollI.needs = 2;
     wheelRollI.autoNotIn = glm::vec4(-4.7f, 1.4f, -5.6f, -2.0f);   // the curtained operating corner
     wheelRollI.autoSeeAngle = 40.0f;
-    wheelRollI.autoMove = glm::vec3(-1.2f, 0.0f, 1.5f);   // from (3.2, -3.9) to (2.0, -2.4)
-    wheelRollI.autoTime = 2.5f;
+    wheelRollI.autoMove = glm::vec3(-2.8f, 0.0f, -0.8f);  // from (3.4, -0.6) to (0.6, -1.4): at the curtain opening
+    wheelRollI.autoTime = 2.8f;
     wheelRollI.sound = "sounds/wheelchair.wav";
     s.interactables.push_back(wheelRollI);
 
     // wheelchair (translation): E pushes it back where it was; the patient's wristband is left on the floor
     Interactable wheelI;
     wheelI.objectIndex = 7;
-    wheelI.range = 2.4f;
+    wheelI.range = 2.8f;
     wheelI.viewAngle = 30.0f;
-    wheelI.cameraPosition = glm::vec3(1.0f, 1.5f, -0.6f);
-    wheelI.cameraTarget = glm::vec3(2.0f, 0.5f, -2.4f);
+    wheelI.cameraPosition = glm::vec3(-0.6f, 1.7f, 1.4f);
+    wheelI.cameraTarget = glm::vec3(1.7f, 0.4f, -1.0f);   // between where it is and where it goes back to
     wheelI.animation = ANIM_TRANSLATE;
     wheelI.duration = 2.5f;
-    wheelI.amount = glm::vec3(1.2f, 0.0f, -1.5f);   // back the way it came
+    wheelI.amount = glm::vec3(2.8f, 0.0f, 0.8f);    // back the way it came
     wheelI.stays = true;
     wheelI.needs = 3;
     wheelI.revealObject = 21;
@@ -213,12 +216,12 @@ void buildSurgery(Scene& s)
     wristI.viewAngle = 45.0f;
     wristI.moveOnE = true;
     wristI.isPickup = true;
-    wristI.autoMove = glm::vec3(0.0f, 0.93f, 0.3f);    // up to (2.0, 0.945, -2.1)
+    wristI.autoMove = glm::vec3(0.0f, 0.93f, 0.3f);    // up to (0.6, 0.945, -1.1)
     wristI.autoTurn = glm::vec3(-15.0f, 0.0f, 0.0f);   // label (on the band's +z side) tips up to the camera
     wristI.autoTime = 1.0f;
     wristI.duration = 3.5f;
-    wristI.cameraPosition = glm::vec3(2.0f, 1.01f, -1.84f);
-    wristI.cameraTarget = glm::vec3(2.0f, 0.96f, -2.03f);   // where the label ends up
+    wristI.cameraPosition = glm::vec3(0.6f, 1.01f, -0.84f);
+    wristI.cameraTarget = glm::vec3(0.6f, 0.96f, -1.03f);   // where the label ends up
     wristI.needs = 4;
     wristI.sound = "sounds/paper.wav";
     s.interactables.push_back(wristI);
@@ -257,6 +260,9 @@ void buildSurgery(Scene& s)
     jarI.attract = true;
     jarI.attractPeriod = 2.0f;
     jarI.attractColor = glm::vec3(0.3f, 1.0f, 0.2f);
+    jarI.attractPulse = true;           // a sickly green glow swelling and fading around the jar
+    jarI.attractStrength = 2.5f;
+    jarI.attractLight = glm::vec3(1.75f, 1.25f, 4.75f);   // just in front of the jar
     s.interactables.push_back(jarI);
 
     // out of the broken glass, the specimen slides out, rises and rears back onto its body,
