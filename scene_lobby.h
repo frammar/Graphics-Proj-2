@@ -34,6 +34,7 @@ void buildLobby(Scene& s)
     // pictures fitted over both TV screens: the idle error, and the prompt shown when the player presses E
     Model* tvError  = new Model("models/lobby/tv_screens/tv_error.obj");
     Model* tvPrompt = new Model("models/lobby/tv_screens/tv_prompt.obj");
+    Model* tvHorror = new Model("models/lobby/tv_screens/tv_horror.obj");
     Model* note     = new Model("models/lobby/note/note.obj");
     Model* note2    = new Model("models/lobby/note_drawer/note_drawer.obj");
     Model* door    = new Model("models/lobby/surgery_door/surgery_door.obj");
@@ -79,6 +80,8 @@ void buildLobby(Scene& s)
     // the torn note on the floor in front of the vending machine, hidden until the machine drops it;
     // turned so it reads from the room side
     s.objects.push_back({ note2,    glm::vec3(-4.7f, 0.003f, -2.65f), glm::vec3(0.0f, 100.0f, 0.0f), glm::vec3(1.5f), glm::vec3(1.0f), false }); // 19
+    // horror mode (H): the TVs keep cutting to this red "PATIENT 7 IS AWAKE" screen (horror.h)
+    s.objects.push_back({ tvHorror, glm::vec3(-0.02f, 1.09f, 0.55f), glm::vec3(0.0f), glm::vec3(1.0f), glm::vec3(1.0f), false }); // 20
 
     // walking bounds, lights and start points: config.h, section 7
     s.minX = LOBBY_MIN_X;  s.maxX = LOBBY_MAX_X;
@@ -113,6 +116,12 @@ void buildLobby(Scene& s)
     noteI.amount = glm::vec3(0.0f, 0.04f, 0.0f);
     noteI.sound = "sounds/paper.wav";
     noteI.needs = 7;                    // after trying the locked surgery door
+    noteI.attract = true;               // then a soft warm glow swells over it, so it isn't missed on the counter
+    noteI.attractPulse = true;
+    noteI.attractPeriod = 2.0f;
+    noteI.attractColor = glm::vec3(1.0f, 0.6f, 0.2f);   // amber, unlike the blue screens and the white desk lamp
+    noteI.attractStrength = 3.0f;
+    noteI.attractLight = glm::vec3(-0.8f, 1.1f, 0.28f); // just above the paper: a small, tight pool on it
     s.interactables.push_back(noteI);
 
     // vending machine (translation): the player rocks it side to side; the first time, a torn note falls out
@@ -127,6 +136,8 @@ void buildLobby(Scene& s)
     vendI.amount = glm::vec3(0.0f, 0.0f, 0.05f);
     vendI.repeats = 5;
     vendI.revealObject = 19;            // the torn note, on the floor in front of it
+    vendI.revealDropFrom = glm::vec3(-4.95f, 0.35f, -2.75f);   // drops out of the slot at the bottom...
+    vendI.revealLook = glm::vec3(-4.7f, 0.05f, -2.65f);        // ...and the camera looks down at it
     vendI.sound = "sounds/vending.wav";
     vendI.needs = 0;                    // after reading the desk note
     s.interactables.push_back(vendI);
@@ -142,6 +153,12 @@ void buildLobby(Scene& s)
     note2I.duration = 3.0f;
     note2I.amount = glm::vec3(0.0f, 0.03f, 0.0f);
     note2I.sound = "sounds/paper.wav";
+    note2I.attract = true;              // a faint amber glow on the floor, so it isn't missed
+    note2I.attractPulse = true;
+    note2I.attractPeriod = 2.0f;
+    note2I.attractColor = glm::vec3(1.0f, 0.6f, 0.2f);
+    note2I.attractStrength = 1.2f;
+    note2I.attractLight = glm::vec3(-4.6f, 0.25f, -2.65f);
     s.interactables.push_back(note2I);
 
     // key (pickup): rises, spins once and disappears; the player now has key 0 (the surgery room key).
@@ -156,6 +173,12 @@ void buildLobby(Scene& s)
     keyI.duration = 2.0f;
     keyI.givesKey = 0;
     keyI.sound = "sounds/key_pickup.wav";
+    keyI.attract = true;                // a faint amber glow on the floor, so it isn't missed
+    keyI.attractPulse = true;
+    keyI.attractPeriod = 2.0f;
+    keyI.attractColor = glm::vec3(1.0f, 0.6f, 0.2f);
+    keyI.attractStrength = 1.2f;
+    keyI.attractLight = glm::vec3(4.9f, 0.25f, -1.5f);
     s.interactables.push_back(keyI);
 
     // file cabinet drawer (translation): slides out toward the player and back in; the first time, the key drops out.
@@ -170,6 +193,8 @@ void buildLobby(Scene& s)
     drawerI.duration = 3.0f;
     drawerI.amount = glm::vec3(-0.3f, 0.0f, 0.0f);
     drawerI.revealObject = 12;          // the first time, the key drops out onto the floor
+    drawerI.revealDropFrom = glm::vec3(5.2f, 1.05f, -1.5f);   // out of the open drawer...
+    drawerI.revealLook = glm::vec3(5.0f, 0.05f, -1.5f);       // ...and the camera looks down at it
     drawerI.sound = "sounds/drawer.wav";
     drawerI.needs = 2;                  // after reading the torn note
     s.interactables.push_back(drawerI);

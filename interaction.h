@@ -121,6 +121,9 @@ void startInteraction(Scene& sc, int index, const Player& p)
     it.startColor = o.color;
     it.active = true;
     it.timer = 0.0f;
+    eventLightStrength = 0.0f;   // an attract glow (e.g. the note's) would otherwise stay on, right in the camera
+    if (it.revealObject >= 0 && it.revealDropFrom != glm::vec3(0.0f))
+        it.revealRest = sc.objects[it.revealObject].position;
 
     inter.active = index;
     inter.time = 0.0f;
@@ -190,6 +193,8 @@ void endInteraction(Scene& sc)
     if (it.revealObject >= 0)
     {
         sc.objects[it.revealObject].visible = true;
+        if (it.revealDropFrom != glm::vec3(0.0f))
+            sc.objects[it.revealObject].position = it.revealRest;   // landed, even if cut short mid-fall
         it.revealObject = -1;
     }
     if (it.moveOnE && it.isPickup)
@@ -349,6 +354,22 @@ void updateInteraction(Scene& sc, float dt)
     }
     else
     {
+        // something drops out: it falls (faster and faster) from revealDropFrom to its place, and the
+        // camera turns down to watch it land; the camera only turns back during the fly back
+        if (it.revealObject >= 0 && it.revealDropFrom != glm::vec3(0.0f))
+        {
+            float drop = FLY_TIME + it.duration * DROP_AT;
+            float look = ease(t, drop - DROP_LOOK_TIME * 0.5f, drop + DROP_LOOK_TIME * 0.5f);
+            inter.target += (it.revealLook - inter.camTarget) * look * k;
+            if (t >= drop)
+            {
+                float f = glm::min((t - drop) / DROP_FALL_TIME, 1.0f);
+                SceneObject& d = sc.objects[it.revealObject];
+                d.visible = true;
+                d.position = glm::mix(it.revealDropFrom, it.revealRest, f * f);
+            }
+        }
+
         // normal object: the animation plays while the camera is on it
         if (before < FLY_TIME && t >= FLY_TIME && it.sound != nullptr)
             playSound(it.sound);
@@ -371,6 +392,16 @@ void updateInteraction(Scene& sc, float dt)
             {
                 sc.objects[it.carries].position = o.position;
                 sc.objects[it.carries].rotation = o.rotation;
+            }
+            if (it.isPickup)
+            {
+                // held up to the face: a soft light from the viewer so all of it shows, not just the
+                // part inside the torch beam; gone into the pocket before the camera flies back
+                eventLightPos = it.cameraPosition;
+                eventLightColor = PICKUP_LIGHT_COLOR;
+                eventLightStrength = a < 1.0f ? PICKUP_LIGHT_STRENGTH : 0.0f;
+                if (a >= 1.0f)
+                    o.visible = false;
             }
             if (m >= 1.0f && !it.used)
             {
@@ -424,23 +455,37 @@ void updateInteraction(Scene& sc, float dt)
 // floor sign falling when the player walks past). Call every frame, after updateInteraction.
 void updateAutomatic(Scene& sc, const Player& p, float dt)
 {
+    spotLevel = 1.0f;   // a scene without a dead surgical lamp has its spotlight on
+    float lit = -1.0f;  // there is one event light: when two things call at once, the brighter one gets it
     for (Interactable& it : sc.interactables)
     {
         bool ready = it.needs < 0 || sc.interactables[it.needs].used;
-        if (it.attract && !it.used && !it.active && ready && inter.active < 0)
+        float glow = 0.0f;
+        if (it.attract && !it.used && !it.active && ready && inter.active < 0 && sc.objects[it.objectIndex].visible)
         {
-            // every attractPeriod seconds: two quick blinks of the object and its glow, with the sound
+            // every attractPeriod seconds: two quick blinks of the object and its glow (or one slow
+            // swell, for attractPulse), with the sound
             float before = it.attractTimer;
             it.attractTimer = fmod(it.attractTimer + dt, it.attractPeriod);
             if (it.attractTimer < before && it.attractSound != nullptr)
                 playSound(it.attractSound);
             float t = it.attractTimer;
-            bool on = t < BLINK1_END || (t > BLINK2_START && t < BLINK2_END);
+            if (it.attractPulse)
+                glow = 0.5f - 0.5f * cos(2.0f * 3.14159265f * t / it.attractPeriod);
+            else
+                glow = (t < BLINK1_END || (t > BLINK2_START && t < BLINK2_END)) ? 1.0f : 0.0f;
             if (it.attractObject >= 0)
-                sc.objects[it.attractObject].visible = on;
-            eventLightPos = it.cameraTarget + EVENT_LIGHT_OFFSET * glm::normalize(it.cameraPosition - it.cameraTarget);
-            eventLightColor = it.attractColor;
-            eventLightStrength = on ? EVENT_LIGHT_STRENGTH : 0.0f;
+                sc.objects[it.attractObject].visible = glow > 0.5f;
+            if (it.attractStrength * glow >= lit)
+            {
+                lit = it.attractStrength * glow;
+                if (it.attractLight != glm::vec3(0.0f))
+                    eventLightPos = it.attractLight;
+                else
+                    eventLightPos = it.cameraTarget + EVENT_LIGHT_OFFSET * glm::normalize(it.cameraPosition - it.cameraTarget);
+                eventLightColor = it.attractColor;
+                eventLightStrength = lit;
+            }
         }
         else if (it.attract && it.used && !it.active && it.attractTimer >= 0.0f)
         {
@@ -450,6 +495,19 @@ void updateAutomatic(Scene& sc, const Player& p, float dt)
             if (inter.active < 0)
                 eventLightStrength = 0.0f;
             it.attractTimer = -1.0f;
+        }
+
+        if (it.attractSpot)
+        {
+            // the surgical lamp: dead at first, then it sputters (bright on each blink), then stays on.
+            // The tint dims its glowing lenses along with the light.
+            if (it.used || it.active)
+                spotLevel = 1.0f;
+            else if (ready)
+                spotLevel = SPOT_BLINK_LEVEL + (1.0f - SPOT_BLINK_LEVEL) * glow;
+            else
+                spotLevel = 0.0f;
+            sc.objects[it.objectIndex].color = glm::vec3(glm::max(spotLevel, SPOT_DEAD_LEVEL));
         }
 
         if (it.automatic && !it.used)
@@ -510,10 +568,7 @@ void updateAutomatic(Scene& sc, const Player& p, float dt)
         if (!it.knockedDown)
         {
             if (!it.knockArmed)
-            {
-                it.knockArmed = dist > it.knockRange + KNOCK_REARM;   // walked away: it can fall again
-                continue;
-            }
+                continue;   // stood back up once: it stays up until the player comes back into the room
             if (dist > it.knockRange || dist < 0.001f)
                 continue;
             // falls away from the player, around x or z, whichever is closer to that direction

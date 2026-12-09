@@ -23,6 +23,7 @@ bool flashlightOn = START_FLASHLIGHT_ON;                   // F: the player's fl
 float flicker = 1.0f;                                      // multiplies every lamp and glow (flickering)
 glm::vec3 colorShift = glm::vec3(1.0f);                    // multiplies every lamp's color (turns red) 
 float extraFog = 0.0f;                                     // added to fogDensity (darkness closes in)
+float spotLevel = 1.0f;                                    // 0..1: the surgical lamp is dead / flickering / on (interaction.h)
 glm::vec3 spotDirOffset = glm::vec3(0.0f);                 // added to the spot direction (the lamp sways)
 float lampFlicker[MAX_POINT_LIGHTS] = { 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f };  // each lamp flickers on its own
 float lightning = 0.0f;                                    // 0..1, a flash of the moonlight
@@ -98,9 +99,9 @@ void setLights(Shader& s, const Scene& sc, int sceneIndex, glm::vec3 viewPos, gl
     // spotlight: a cone of light, e.g. the surgical lamp shining down on the table
     s.setVec3("spotLight.position", sc.spotLightPosition);
     s.setVec3("spotLight.direction", sc.spotLightDirection + spotDirOffset);
-    s.setFloat("spotLight.cutOff", glm::cos(glm::radians(SPOT_INNER_DEG)));       // full brightness inside
-    s.setFloat("spotLight.outerCutOff", glm::cos(glm::radians(SPOT_OUTER_DEG)));  // fades out by here
-    glm::vec3 spot = spotColors[spotColorIndex] * colorShift * flicker;
+    s.setFloat("spotLight.cutOff", glm::cos(glm::radians(sceneSpotInner[sceneIndex])));       // full brightness inside
+    s.setFloat("spotLight.outerCutOff", glm::cos(glm::radians(sceneSpotOuter[sceneIndex])));  // fades out by here
+    glm::vec3 spot = spotColors[spotColorIndex] * colorShift * flicker * spotLevel * sceneSpotStrength[sceneIndex];
     s.setVec3("spotLight.ambient", 0.0f, 0.0f, 0.0f);
     s.setVec3("spotLight.diffuse", spot);
     s.setVec3("spotLight.specular", spot);

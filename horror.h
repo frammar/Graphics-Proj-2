@@ -43,6 +43,9 @@ float lightningAge = 99.0f;   // seconds since the last flash started (99 = long
 // all of horror's timings and strengths: config.h, section 11
 
 // flashlight dying: every 6-14 seconds it stutters, goes out for a second, then comes back
+float tvGlitchTimer = 0.0f;   // seconds until the lobby TVs cut to / back from the horror screen
+bool tvHorrorShown = false;
+const int TV_ERROR_SCREEN = 16, TV_HORROR_SCREEN = 20;   // lobby objects (scene_lobby.h)
 float flashDieTimer = 0.0f;   // seconds until it dies next
 float flashDeadAge = 99.0f;   // seconds since it started dying (99 = long ago)
 
@@ -155,6 +158,8 @@ void toggleHorror(Scene scenes[])
         lightningAge = 99.0f;
         flashDieTimer = randomRange(FLASH_DIE_FIRST_MIN, FLASH_DIE_FIRST_MAX);
         flashDeadAge = 99.0f;
+        tvGlitchTimer = TV_GLITCH_FIRST;
+        tvHorrorShown = false;
         for (int i = 0; i < MAX_POINT_LIGHTS; i++)
             lampTimer[i] = 0.0f;
         playSound(SOUND_HORROR_ON);
@@ -176,6 +181,8 @@ void toggleHorror(Scene scenes[])
         desaturate = 0.0f;
         grainAmount = BASE_GRAIN;
         resetHorrorObjects(scenes);
+        scenes[0].objects[TV_ERROR_SCREEN].visible = true;
+        scenes[0].objects[TV_HORROR_SCREEN].visible = false;
     }
 }
 
@@ -299,6 +306,16 @@ void updateHorror(float dt, Scene scenes[])
     joltStrength -= dt / JOLT_CALM_TIME;
     if (joltStrength < 0.0f)
         joltStrength = 0.0f;
+
+    // 4b. the lobby TVs keep cutting from their error screen to a red "PATIENT 7 IS AWAKE"
+    tvGlitchTimer -= dt;
+    if (tvGlitchTimer <= 0.0f)
+    {
+        tvHorrorShown = !tvHorrorShown;
+        tvGlitchTimer = tvHorrorShown ? randomRange(TV_HORROR_MIN, TV_HORROR_MAX) : randomRange(TV_NORMAL_MIN, TV_NORMAL_MAX);
+    }
+    scenes[0].objects[TV_ERROR_SCREEN].visible = !tvHorrorShown;
+    scenes[0].objects[TV_HORROR_SCREEN].visible = tvHorrorShown;
 
     // 5. objects move back and forth around their starting transform
     for (int i = 0; i < (int)horrorObjects.size(); i++)

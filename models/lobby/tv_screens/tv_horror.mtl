@@ -1,0 +1,5 @@
+newmtl tv_horror
+Kd 1 1 1
+Ks 0 0 0
+map_Kd tv_horror.png
+map_Ke tv_horror.png
