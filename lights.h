@@ -10,7 +10,7 @@
 // Positions come from the current Scene; colors and brightness live here so the
 // light keys and the horror effect can change them.
 
-const int MAX_POINT_LIGHTS = 4;   // must match MAX_POINT_LIGHTS in lighting.frag
+const int MAX_POINT_LIGHTS = 6;   // must match MAX_POINT_LIGHTS in lighting.frag
 
 // ---- set by the light keys (main.cpp key_callback) ----
 bool lampsOn = true;                                       // L: wall lamps on/off
@@ -18,11 +18,16 @@ float lightLevel = 1.0f;                                   // [ and ]: wall lamp
 int spotColorIndex = 0;                                    // K: which spotlight color
 bool flashlightOn = true;                                  // F: the player's flashlight on/off
 
-// lamp color for each scene (times 0.5 below)
+// the point lights of each scene: color, strength and how far they reach
 glm::vec3 sceneLampColors[2] = {
-    glm::vec3(0.8f, 1.0f, 0.85f),   // 0 lobby: sickly greenish fluorescent tubes
+    glm::vec3(0.35f, 0.55f, 1.0f),  // 0 lobby: the blue glow of the crashed TV and monitor screens
     glm::vec3(0.9f, 1.0f, 1.2f)     // 1 surgery: cold blue-grey wall lamps
 };
+float sceneLampStrength[2] = { 1.2f, 0.5f };
+// fall-off with distance (LearnOpenGL table): the screens only light what is in front of them
+// (7 units row), the surgery wall lamps reach further (13 units row)
+float sceneLampLinear[2]    = { 0.7f, 0.35f };
+float sceneLampQuadratic[2] = { 1.8f, 0.44f };
 
 // spotlight colors the K key cycles through
 const int NUM_SPOT_COLORS = 4;
@@ -38,7 +43,7 @@ float flicker = 1.0f;                                      // multiplies every l
 glm::vec3 colorShift = glm::vec3(1.0f);                    // multiplies every lamp's color (turns red)
 float extraFog = 0.0f;                                     // added to fogDensity (darkness closes in)
 glm::vec3 spotDirOffset = glm::vec3(0.0f);                 // added to the spot direction (the lamp sways)
-float lampFlicker[MAX_POINT_LIGHTS] = { 1.0f, 1.0f, 1.0f, 1.0f };  // each wall lamp flickers on its own
+float lampFlicker[MAX_POINT_LIGHTS] = { 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f };  // each lamp flickers on its own
 float lightning = 0.0f;                                    // 0..1, a flash of the moonlight
 float flashFlicker = 1.0f;                                 // multiplies the flashlight (horror: flickers, dies)
 
@@ -99,14 +104,15 @@ void setLights(Shader& s, const Scene& sc, int sceneIndex, glm::vec3 viewPos, gl
         std::string name = "pointLights[" + std::to_string(i) + "]";
         glm::vec3 lamp = base * lampFlicker[i];
         s.setVec3(name + ".position", sc.pointLightPositions[i]);
+        float strength = sceneLampStrength[sceneIndex];
         s.setVec3(name + ".ambient", lamp * 0.01f);
-        s.setVec3(name + ".diffuse", lamp * 0.5f);
-        s.setVec3(name + ".specular", lamp * 0.2f);
-        // how fast the light fades with distance (LearnOpenGL table, about 13 units of reach):
-        // each lamp only lights a small pool around itself, the rest of the room stays dark
+        s.setVec3(name + ".diffuse", lamp * strength);
+        s.setVec3(name + ".specular", lamp * strength * 0.4f);
+        // how fast the light fades with distance: each light only lights a small pool
+        // around itself, the rest of the room stays dark
         s.setFloat(name + ".constant", 1.0f);
-        s.setFloat(name + ".linear", 0.35f);
-        s.setFloat(name + ".quadratic", 0.44f);
+        s.setFloat(name + ".linear", sceneLampLinear[sceneIndex]);
+        s.setFloat(name + ".quadratic", sceneLampQuadratic[sceneIndex]);
     }
     s.setInt("numPointLights", count);
 
@@ -156,6 +162,7 @@ void setFlashlight(Shader& s, glm::vec3 camPos, glm::vec3 camFront)
     s.setFloat("flashLight.constant", 1.0f);
     s.setFloat("flashLight.linear", 0.09f);
     s.setFloat("flashLight.quadratic", 0.032f);
+    s.setFloat("flashlightOnThis", 1.0f);   // lights everything; main.cpp sets 0 while drawing the player
 }
 
 // Screen effects done in lighting.frag: darker edges (vignette), grey colors except red, film grain.

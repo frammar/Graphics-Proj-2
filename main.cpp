@@ -286,7 +286,9 @@ int main() {
         {
             ourShader.setVec3("tint", glm::vec3(1.0f - inter.screenFade));
             ourShader.setFloat("highlight", 0.0f);
+            ourShader.setFloat("flashlightOnThis", 0.0f);   // the torch comes from behind him: don't light his back
             drawPlayer(player, ourShader);
+            ourShader.setFloat("flashlightOnThis", 1.0f);
         }
 
         drawButtons(fbW, fb_h);

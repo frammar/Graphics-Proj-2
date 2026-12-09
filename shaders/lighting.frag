@@ -45,7 +45,7 @@ struct SpotLight {
     vec3 specular;
 };
 
-#define MAX_POINT_LIGHTS 4
+#define MAX_POINT_LIGHTS 6
 
 uniform Material material;
 uniform int seeThrough;           // 1 for glass (map_d): keep the image's alpha and blend, set in mesh.h
@@ -62,6 +62,7 @@ uniform PointLight pointLights[MAX_POINT_LIGHTS];
 uniform int numPointLights;       // how many of the 4 the current scene really uses
 uniform SpotLight spotLight;
 uniform SpotLight flashLight;     // the player's flashlight: a second spotlight that follows the camera
+uniform float flashlightOnThis;   // 1 = the flashlight lights this object, 0 = not (the player's own model)
 uniform PointLight eventLight;    // extra point light for game events (strength 0 = black = off)
 
 uniform sampler2D shadowMap;      // depth seen from the spotlight (shadows.h)
@@ -111,7 +112,8 @@ void main()
     for (int i = 0; i < numPointLights; i++)
         result += CalcPointLight(pointLights[i], norm, FragPos, viewDir, color);
     result += CalcSpotLight(spotLight, norm, FragPos, viewDir, color, true);
-    result += CalcSpotLight(flashLight, norm, FragPos, viewDir, color, false);  // the shadow map is only for the room's spotlight
+    // the shadow map is only for the room's spotlight, so the flashlight has none
+    result += CalcSpotLight(flashLight, norm, FragPos, viewDir, color, false) * flashlightOnThis;
     result += CalcPointLight(eventLight, norm, FragPos, viewDir, color);
 
     // glowing parts are added after the lighting, so they still glow in the dark

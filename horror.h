@@ -32,8 +32,8 @@ float joltTimer = 0.0f;       // seconds until the next jolt
 float joltStrength = 0.0f;    // 1 right after a jolt, falls to 0
 
 // each wall lamp flickers on its own (same idea as flickerTimer/flickerTarget, one per lamp)
-float lampTimer[MAX_POINT_LIGHTS] = { 0.0f, 0.0f, 0.0f, 0.0f };
-float lampTarget[MAX_POINT_LIGHTS] = { 1.0f, 1.0f, 1.0f, 1.0f };
+float lampTimer[MAX_POINT_LIGHTS] = { 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f };
+float lampTarget[MAX_POINT_LIGHTS] = { 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f };
 
 // lightning through the window
 float lightningTimer = 0.0f;  // seconds until the next flash
