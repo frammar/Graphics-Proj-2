@@ -211,6 +211,7 @@ int main() {
         float now = (float)glfwGetTime();
         deltaTime = now - last_frame;
         last_frame = now;
+        cameraGrid = &grids[curScene];   // the third-person camera avoids this scene's furniture (player.h)
 
         processInput(window);
 
@@ -253,6 +254,7 @@ int main() {
 
         float aspect = (fb_h > 0) ? (float)fbW / (float)fb_h : 1.0f;
         glm::mat4 Projection = glm::perspective(glm::radians(FOV_deg), aspect, 0.1f, 100.0f);
+        updateThirdPersonCam(player, sc, deltaTime);   // glide the shoulder camera (player.h)
         glm::mat4 view = PlayerView(player, sc);
         // Top, Front or Side is on: use its camera instead (an interaction still uses its own camera)
         if (viewMode != VIEW_PERSP && inter.active < 0)

@@ -101,8 +101,148 @@ bool insideScene(glm::vec3 pt, const Scene& sc)
     return pt.x >= sc.minX && pt.x <= sc.maxX && pt.z >= sc.minZ && pt.z <= sc.maxZ;
 }
 
+// EXPERIMENT: over-the-shoulder camera that avoids furniture.
+// true = new camera (shoulderCam), false = the old close camera further below.
+const bool NEW_THIRD_PERSON = true;
+const float SHOULDER_SIDE = 0.35f;     // how far to the right of the head the camera's pivot is (the shoulder)
+const float SHOULDER_Y = 1.7f;         // pivot height, just above the shoulder (the arms stay low in the picture)
+const float SHOULDER_DIST = 0.9f;      // how far back from the shoulder the camera wants to be (close: head and shoulders)
+const float SHOULDER_MIN_DIST = 0.3f;  // closest it is pulled in
+const float GLIDE_IN = 12.0f;          // how fast the camera glides closer (fast, so it doesn't sit inside furniture)
+const float GLIDE_OUT = 3.0f;          // how fast it glides back out (slow and smooth)
+const float GLIDE_SIDE = 5.0f;         // how fast it glides from one shoulder to the other
+const float CAM_STEP = 0.05f;          // it moves back from the shoulder in steps this long
+const float CAM_GAP = 0.1f;            // and stops this far in front of whatever it hits
+const float CAM_RADIUS = 0.1f;         // size of the camera, for the furniture check
+const float CAM_MAX_Y = 2.3f;          // stay under the ceiling (the lobby is 2.5 high)
+const float CAM_MIN_Y = 0.3f;          // and above the floor
+
+// The current scene's collision grid (collision.h), so the camera can see the furniture.
+// main.cpp points this at grids[curScene] every frame.
+const CollisionGrid* cameraGrid = nullptr;
+
+// Is there something at this point the camera must not be in?
+// Outside the room, above the ceiling, below the floor, or inside furniture.
+bool cameraBlocked(glm::vec3 pt, const Scene& sc)
+{
+    if (!insideScene(pt, sc) || pt.y > CAM_MAX_Y || pt.y < CAM_MIN_Y)
+        return true;
+
+    // the grid only knows furniture up to BODY_TOP, so above that the camera is over the furniture
+    if (cameraGrid == nullptr || pt.y > BODY_TOP)
+        return false;
+
+    // check the cells in a small square around the camera
+    int col0 = cellCol(*cameraGrid, pt.x - CAM_RADIUS), col1 = cellCol(*cameraGrid, pt.x + CAM_RADIUS);
+    int row0 = cellRow(*cameraGrid, pt.z - CAM_RADIUS), row1 = cellRow(*cameraGrid, pt.z + CAM_RADIUS);
+    for (int row = row0; row <= row1; row++)
+        for (int col = col0; col <= col1; col++)
+            if (isCellBlocked(*cameraGrid, col, row))
+                return true;
+    return false;
+}
+
+// Over-the-shoulder camera:
+// 1. a pivot point at the player's right shoulder (the left one if the right is against something)
+// 2. walk backwards from it along the look direction, a small step at a time, and stop just
+//    before the first step that would hit furniture, a wall or the ceiling. Checking the whole
+//    line (not only the end) means nothing can get between the camera and the player.
+// The camera then looks along the player's look direction, past the shoulder.
+//
+// Smoothing: instead of jumping to the new side / distance, the camera keeps its current
+// values (camSide, camDist) and moves them a part of the way there every frame (glide()).
+
+float camSide = SHOULDER_SIDE;   // current sideways offset of the pivot (+ = right shoulder, - = left)
+float camDist = SHOULDER_DIST;   // current distance behind the pivot
+bool camReady = false;           // false = jump straight to the right values (first frame in third person)
+
+glm::vec3 cameraRight(const Player& p)
+{
+    return glm::normalize(glm::cross(flatForward(p), glm::vec3(0.0f, 1.0f, 0.0f)));
+}
+
+glm::vec3 shoulderHead(const Player& p)
+{
+    return p.position + glm::vec3(0.0f, SHOULDER_Y, 0.0f);
+}
+
+// Which side the camera should be on now: right shoulder, else left, else above the head.
+float wantedSide(const Player& p, const Scene& sc)
+{
+    glm::vec3 head = shoulderHead(p);
+    glm::vec3 rgt = cameraRight(p);
+    if (!cameraBlocked(head + rgt * SHOULDER_SIDE, sc))
+        return SHOULDER_SIDE;
+    if (!cameraBlocked(head - rgt * SHOULDER_SIDE, sc))
+        return -SHOULDER_SIDE;
+    return 0.0f;
+}
+
+// How far back from this pivot the camera can go before it hits something.
+float wantedDist(const Player& p, const Scene& sc, glm::vec3 pivot)
+{
+    glm::vec3 back = -LookDir(p);
+    float d = 0.0f;
+    while (d + CAM_STEP <= SHOULDER_DIST && !cameraBlocked(pivot + back * (d + CAM_STEP), sc))
+        d += CAM_STEP;
+
+    // keep a small gap from what it hit
+    if (d < SHOULDER_DIST)
+        d -= CAM_GAP;
+    if (d < SHOULDER_MIN_DIST)
+        d = SHOULDER_MIN_DIST;
+    return d;
+}
+
+// Move `value` part of the way to `target`: speed * dt of the remaining gap each frame
+// (time-based, so it glides the same at any frame rate).
+float glide(float value, float target, float speed, float dt)
+{
+    float k = speed * dt;
+    if (k > 1.0f)
+        k = 1.0f;
+    return value + (target - value) * k;
+}
+
+// Call once per frame (main.cpp), after the player has moved.
+void updateThirdPersonCam(const Player& p, const Scene& sc, float dt)
+{
+    if (!p.thirdPerson)
+    {
+        camReady = false;   // next time third person starts, place the camera without gliding
+        return;
+    }
+
+    float side = wantedSide(p, sc);
+    if (camReady)
+        camSide = glide(camSide, side, GLIDE_SIDE, dt);
+    else
+        camSide = side;
+
+    glm::vec3 pivot = shoulderHead(p) + cameraRight(p) * camSide;
+    float dist = wantedDist(p, sc, pivot);
+    if (!camReady)
+        camDist = dist;
+    else if (dist < camDist)
+        camDist = glide(camDist, dist, GLIDE_IN, dt);    // something came in the way: move in quickly
+    else
+        camDist = glide(camDist, dist, GLIDE_OUT, dt);   // space again: drift back out slowly
+
+    camReady = true;
+}
+
+// Where the camera is, from the smoothed side and distance.
+glm::vec3 shoulderCam(const Player& p, const Scene& sc)
+{
+    glm::vec3 pivot = shoulderHead(p) + cameraRight(p) * camSide;
+    return pivot - LookDir(p) * camDist;
+}
+
 glm::vec3 thirdPersonCam(const Player& p, const Scene& sc)
 {
+    if (NEW_THIRD_PERSON)
+        return shoulderCam(p, sc);
+
     glm::vec3 fwd = flatForward(p);
     glm::vec3 rgt = glm::normalize(glm::cross(fwd, glm::vec3(0.0f, 1.0f, 0.0f)));
 
