@@ -71,6 +71,14 @@ uniform float fogDensity;         // how fast things fade to black with distance
 uniform vec3 fogColor;
 uniform float emissiveLevel;      // 1 = full glow; the horror flicker lowers it
 
+// screen effects (setScreenEffects in lights.h)
+uniform vec2 screenSize;          // window size in pixels
+uniform float time;               // seconds, makes the grain change every frame
+uniform float vignetteStrength;   // how dark the screen edges get
+uniform vec3 vignetteColor;       // what the edges darken toward (black, or dark red in horror)
+uniform float desaturate;         // 0 = normal colors, 1 = grey except red things (blood)
+uniform float grainAmount;        // film grain strength
+
 vec3 CalcDirLight(DirLight light, vec3 normal, vec3 viewDir, vec3 color);
 vec3 CalcPointLight(PointLight light, vec3 normal, vec3 fragPos, vec3 viewDir, vec3 color);
 vec3 CalcSpotLight(SpotLight light, vec3 normal, vec3 fragPos, vec3 viewDir, vec3 color);
@@ -83,6 +91,12 @@ void main()
     if (texColor.a < (seeThrough == 1 ? 0.01 : 0.1))
         discard;
     vec3 color = texColor.rgb;
+
+    // drained colors: fade toward grey, but keep strongly red things (blood) in color.
+    // gray = brightness of the color; redness = how much more red it has than green/blue
+    float gray = dot(color, vec3(0.299, 0.587, 0.114));
+    float redness = clamp((color.r - max(color.g, color.b)) * 4.0, 0.0, 1.0);
+    color = mix(color, vec3(gray), desaturate * (1.0 - redness));
 
     vec3 norm = normalize(Normal);
     vec3 viewDir = normalize(viewPos - FragPos);
@@ -112,6 +126,18 @@ void main()
     // object's outline, where the surface turns away from the camera, plus a faint glow all over
     float rim = pow(1.0 - max(dot(norm, viewDir), 0.0), 2.0);
     result += vec3(1.0, 0.9, 0.65) * (0.12 + 0.8 * rim) * highlight;
+
+    // vignette: pixels far from the center of the screen get darker.
+    // uv = 0..1 across the screen; edge = 0 in the center, about 1 in the corners
+    vec2 uv = gl_FragCoord.xy / screenSize;
+    float edge = length(uv - vec2(0.5)) * 1.414;
+    float v = smoothstep(0.35, 1.0, edge) * vignetteStrength;
+    result = mix(result, vignetteColor, v);
+
+    // film grain: a random number per pixel that changes 24 times a second, like old CCTV footage
+    vec2 seed = gl_FragCoord.xy + vec2(floor(time * 24.0) * 13.7);
+    float noise = fract(sin(dot(seed, vec2(12.9898, 78.233))) * 43758.5453);
+    result += (noise - 0.5) * grainAmount;
 
     FragColor = vec4(result * tint, seeThrough == 1 ? texColor.a : 1.0);
 }

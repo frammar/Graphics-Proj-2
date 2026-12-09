@@ -37,6 +37,16 @@ float flicker = 1.0f;                                      // multiplies every l
 glm::vec3 colorShift = glm::vec3(1.0f);                    // multiplies every lamp's color (turns red)
 float extraFog = 0.0f;                                     // added to fogDensity (darkness closes in)
 glm::vec3 spotDirOffset = glm::vec3(0.0f);                 // added to the spot direction (the lamp sways)
+float lampFlicker[MAX_POINT_LIGHTS] = { 1.0f, 1.0f, 1.0f, 1.0f };  // each wall lamp flickers on its own
+float lightning = 0.0f;                                    // 0..1, a flash of the moonlight
+
+// screen effects (setScreenEffects); horror.h makes them stronger
+const float BASE_VIGNETTE = 0.3f;                          // the screen edges are always a bit darker
+const float BASE_GRAIN = 0.015f;                           // always a little film grain
+float vignetteStrength = BASE_VIGNETTE;                    // 0 = none, 1 = edges fully dark
+glm::vec3 vignetteColor = glm::vec3(0.0f);                 // what the edges darken toward (horror: dark red)
+float desaturate = 0.0f;                                   // 0 = normal colors, 1 = grey (except red)
+float grainAmount = BASE_GRAIN;                            // how strong the noise is
 
 // event light: one extra point light the game turns on for effects
 // (M4: specimen jar glow, heart monitor flash). Set these from main.cpp each frame.
@@ -64,17 +74,20 @@ void setLights(Shader& s, const Scene& sc, int sceneIndex, glm::vec3 viewPos, gl
     s.setVec3("fogColor", fogColor);
     s.setFloat("emissiveLevel", flicker);   // glowing lamp rings and screens flicker with the lights
 
-    // directional: faint, cold moonlight coming in through the window on the +X wall
+    // directional: faint, cold moonlight coming in through the window on the +X wall.
+    // A lightning flash adds a bright blue-white light on top for a moment.
+    glm::vec3 flash = glm::vec3(0.9f, 0.95f, 1.2f) * lightning;
     s.setVec3("dirLight.direction", -1.0f, -0.6f, -0.2f);
-    s.setVec3("dirLight.ambient", 0.01f, 0.01f, 0.015f);
-    s.setVec3("dirLight.diffuse", 0.10f, 0.12f, 0.18f);
-    s.setVec3("dirLight.specular", 0.05f, 0.05f, 0.07f);
+    s.setVec3("dirLight.ambient", glm::vec3(0.01f, 0.01f, 0.015f) + flash * 0.15f);
+    s.setVec3("dirLight.diffuse", glm::vec3(0.10f, 0.12f, 0.18f) + flash);
+    s.setVec3("dirLight.specular", glm::vec3(0.05f, 0.05f, 0.07f) + flash * 0.5f);
 
     // point lights: the room's lamps, at the positions the scene file gives
-    // the lamps' final color: base color, horror color shift, key brightness, horror flicker, on/off
-    glm::vec3 lamp = sceneLampColors[sceneIndex] * colorShift * lightLevel * flicker;
+    // the lamps' color: base color, horror color shift, key brightness, on/off
+    // (each lamp's own flicker is multiplied in the loop below)
+    glm::vec3 base = sceneLampColors[sceneIndex] * colorShift * lightLevel;
     if (!lampsOn)
-        lamp = glm::vec3(0.0f);
+        base = glm::vec3(0.0f);
 
     int count = (int)sc.pointLightPositions.size();
     if (count > MAX_POINT_LIGHTS)
@@ -82,6 +95,7 @@ void setLights(Shader& s, const Scene& sc, int sceneIndex, glm::vec3 viewPos, gl
     for (int i = 0; i < count; i++)
     {
         std::string name = "pointLights[" + std::to_string(i) + "]";
+        glm::vec3 lamp = base * lampFlicker[i];
         s.setVec3(name + ".position", sc.pointLightPositions[i]);
         s.setVec3(name + ".ambient", lamp * 0.01f);
         s.setVec3(name + ".diffuse", lamp * 0.5f);
@@ -116,4 +130,20 @@ void setLights(Shader& s, const Scene& sc, int sceneIndex, glm::vec3 viewPos, gl
     s.setFloat("eventLight.constant", 1.0f);
     s.setFloat("eventLight.linear", 0.7f);
     s.setFloat("eventLight.quadratic", 1.8f);
+}
+
+// Screen effects done in lighting.frag: darker edges (vignette), grey colors except red, film grain.
+// Call after setLights, with the window size and the time in seconds.
+void setScreenEffects(Shader& s, int width, int height, float time)
+{
+    s.setVec2("screenSize", glm::vec2((float)width, (float)height));
+    s.setFloat("time", time);
+    // the overview views (Top/Front/Side) must show the whole room, so no dark edges there
+    if (overviewView)
+        s.setFloat("vignetteStrength", 0.0f);
+    else
+        s.setFloat("vignetteStrength", vignetteStrength);
+    s.setVec3("vignetteColor", vignetteColor);
+    s.setFloat("desaturate", desaturate);
+    s.setFloat("grainAmount", grainAmount);
 }

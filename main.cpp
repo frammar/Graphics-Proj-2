@@ -269,6 +269,7 @@ int main() {
         glm::vec3 camPos = glm::vec3(glm::inverse(view)[3]);
         overviewView = (viewMode != VIEW_PERSP && inter.active < 0);   // Top/Front/Side: no darkness
         setLights(ourShader, sc, curScene, camPos, eye_pos(player));
+        setScreenEffects(ourShader, fbW, fb_h, (float)glfwGetTime());   // vignette, grey colors, grain
         useShadowMap(ourShader, lightSpace);
 
         draw_scene(scenes[curScene], ourShader);
