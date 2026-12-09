@@ -51,6 +51,7 @@ void buildSurgery(Scene& s)
     Model* wrist    = new Model("models/surgery/wristband/wristband.obj");
     Model* broken   = new Model("models/surgery/broken_jar/broken_jar.obj");
     Model* zombie   = new Model("models/player/zombie_cop/zombie_cop.obj");
+    Model* ceiling  = new Model("models/surgery/surgery_ceiling/surgery_ceiling.obj");
 
     // place them: model, position, rotation (degrees), scale
     // the room is stretched taller (7.0 on y) so the surgical machine fits under the ceiling
@@ -105,11 +106,15 @@ void buildSurgery(Scene& s)
     s.objects.push_back({ broken,   glm::vec3( 1.75f, 0.0f,    4.75f), glm::vec3(0.0f, 30.0f, 0.0f),  glm::vec3(1.0f),  glm::vec3(1.0f), false }); // 22
     // the ending: placed where the player stands when it happens
     s.objects.push_back({ zombie,   glm::vec3(0.0f),                    glm::vec3(0.0f),               glm::vec3(0.0108f), glm::vec3(1.0f), false }); // 23
+    // drop ceiling under the room's ceiling: tile sections (two broken, their tiles fallen to the floor)
+    // and glowing light panels, all one model laid out in room coordinates
+    s.objects.push_back({ ceiling,  glm::vec3(0.0f), glm::vec3(0.0f), glm::vec3(1.0f) }); // 24
 
     // walking bounds, lights and start points: config.h, section 7
     s.minX = SURGERY_MIN_X;  s.maxX = SURGERY_MAX_X;
     s.minZ = SURGERY_MIN_Z;  s.maxZ = SURGERY_MAX_Z;
-    s.pointLightPositions = SURGERY_POINT_LIGHTS;    // the four wall lamps
+    s.pointLightPositions = SURGERY_POINT_LIGHTS;
+    s.pointLightLevels = SURGERY_POINT_LIGHT_LEVELS;    // the four wall lamps
     s.spotLightPosition  = SURGERY_SPOT_POS;         // the surgical lamp over the table
     s.spotLightDirection = SURGERY_SPOT_DIR;
     s.playerStart = SURGERY_PLAYER_START;            // just inside the door

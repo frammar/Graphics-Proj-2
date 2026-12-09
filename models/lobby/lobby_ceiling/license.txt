@@ -1,0 +1,13 @@
+Model Information:
+* title:	Hospital Ceiling
+* source:	https://sketchfab.com/3d-models/hospital-ceiling-002541ff2022498eb57c634293a55930
+* author:	alex.andain.777 (https://sketchfab.com/alex.andain.777)
+
+Model License:
+* license type:	CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+* requirements:	Author must be credited. Commercial use is allowed.
+
+If you use this 3D model in your project be sure to copy paste this credit wherever you share it:
+This work is based on "Hospital Ceiling" (https://sketchfab.com/3d-models/hospital-ceiling-002541ff2022498eb57c634293a55930) by alex.andain.777 (https://sketchfab.com/alex.andain.777) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+
+Changes: the parts were laid out as one ceiling for this room (sections in a grid, two broken, a few tiles fallen to the floor) and merged into one model. The light panels and their textures were made by the team for this project (CC0).

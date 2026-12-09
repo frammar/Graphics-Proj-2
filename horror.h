@@ -33,8 +33,8 @@ float joltTimer = 0.0f;       // seconds until the next jolt
 float joltStrength = 0.0f;    // 1 right after a jolt, falls to 0
 
 // each wall lamp flickers on its own (same idea as flickerTimer/flickerTarget, one per lamp)
-float lampTimer[MAX_POINT_LIGHTS] = { 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f };
-float lampTarget[MAX_POINT_LIGHTS] = { 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f };
+float lampTimer[MAX_POINT_LIGHTS];   // set in initHorror
+float lampTarget[MAX_POINT_LIGHTS];
 
 // lightning through the window
 float lightningTimer = 0.0f;  // seconds until the next flash
@@ -87,6 +87,13 @@ void addHorrorObject(int scene, int index, AnimationType animation, glm::vec3 am
 // Pick the objects and save their starting transforms. Call once, after both scenes are built.
 void initHorror(Scene scenes[])
 {
+    for (int i = 0; i < MAX_POINT_LIGHTS; i++)
+    {
+        lampFlicker[i] = 1.0f;   // every lamp steady until horror starts
+        lampTarget[i] = 1.0f;
+        lampTimer[i] = 0.0f;
+    }
+
     // Only objects that are NOT interactable (those are skipped below, with a console message).
     // Each scene uses rotation, translation and scaling.
 

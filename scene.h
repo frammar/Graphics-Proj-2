@@ -29,6 +29,7 @@ struct Scene
 
     // light positions for this room
     std::vector<glm::vec3> pointLightPositions;
+    std::vector<float> pointLightLevels;      // brightness of each one, 0..1 (missing = 1)
     glm::vec3 spotLightPosition = glm::vec3(0.0f);
     glm::vec3 spotLightDirection = glm::vec3(0.0f, -1.0f, 0.0f);
 

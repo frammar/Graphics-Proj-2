@@ -35,6 +35,7 @@ void buildLobby(Scene& s)
     Model* tvError  = new Model("models/lobby/tv_screens/tv_error.obj");
     Model* tvPrompt = new Model("models/lobby/tv_screens/tv_prompt.obj");
     Model* tvHorror = new Model("models/lobby/tv_screens/tv_horror.obj");
+    Model* ceiling  = new Model("models/lobby/lobby_ceiling/lobby_ceiling.obj");
     Model* note     = new Model("models/lobby/note/note.obj");
     Model* note2    = new Model("models/lobby/note_drawer/note_drawer.obj");
     Model* door    = new Model("models/lobby/surgery_door/surgery_door.obj");
@@ -82,11 +83,15 @@ void buildLobby(Scene& s)
     s.objects.push_back({ note2,    glm::vec3(-4.7f, 0.003f, -2.65f), glm::vec3(0.0f, 100.0f, 0.0f), glm::vec3(1.5f), glm::vec3(1.0f), false }); // 19
     // horror mode (H): the TVs keep cutting to this red "PATIENT 7 IS AWAKE" screen (horror.h)
     s.objects.push_back({ tvHorror, glm::vec3(-0.02f, 1.09f, 0.55f), glm::vec3(0.0f), glm::vec3(1.0f), glm::vec3(1.0f), false }); // 20
+    // drop ceiling under the room's ceiling: tile sections (two broken, their tiles fallen to the floor)
+    // and dead light panels, all one model laid out in room coordinates
+    s.objects.push_back({ ceiling,  glm::vec3(0.0f), glm::vec3(0.0f), glm::vec3(1.0f) }); // 21
 
     // walking bounds, lights and start points: config.h, section 7
     s.minX = LOBBY_MIN_X;  s.maxX = LOBBY_MAX_X;
     s.minZ = LOBBY_MIN_Z;  s.maxZ = LOBBY_MAX_Z;
-    s.pointLightPositions = LOBBY_POINT_LIGHTS;      // the glowing screens (power is out)
+    s.pointLightPositions = LOBBY_POINT_LIGHTS;
+    s.pointLightLevels = LOBBY_POINT_LIGHT_LEVELS;      // the glowing screens (power is out)
     s.spotLightPosition  = LOBBY_SPOT_POS;
     s.spotLightDirection = LOBBY_SPOT_DIR;
     s.playerStart = LOBBY_PLAYER_START;              // back from the surgery room
