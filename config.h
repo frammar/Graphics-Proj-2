@@ -157,9 +157,14 @@ const std::vector<glm::vec3> LOBBY_POINT_LIGHTS = {
     glm::vec3(-5.50f, 1.54f, 0.55f),   // TV on the -X wall (screen faces +X)
     glm::vec3(-2.31f, 1.38f, 1.78f),   // desk monitor, left
     glm::vec3( 0.14f, 1.38f, 0.58f),   // desk monitor, middle
-    glm::vec3( 1.91f, 1.37f, 1.63f)    // desk monitor, right
+    glm::vec3( 1.91f, 1.37f, 1.63f),   // desk monitor, right
+    // the ceiling light panels (lobby_ceiling.obj), just under each one: a faint emergency glow
+    glm::vec3(-2.1f, 2.3f, -1.2f), glm::vec3(2.7f, 2.3f, -1.2f), glm::vec3(0.3f, 2.3f, 1.2f),
+    glm::vec3(-2.1f, 2.3f,  3.6f), glm::vec3(2.7f, 2.3f,  3.6f), glm::vec3(-4.5f, 2.3f, 3.6f)
 };
-const glm::vec3 LOBBY_SPOT_POS = glm::vec3(-0.14f, 2.4f, 0.6f);     // shining down on the desk
+// brightness of each light above, 0..1 (the screens full, the dead ceiling panels faint)
+const std::vector<float> LOBBY_POINT_LIGHT_LEVELS = { 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 0.2f, 0.2f, 0.2f, 0.2f, 0.2f, 0.2f };
+const glm::vec3 LOBBY_SPOT_POS = glm::vec3(-0.14f, 2.3f, 0.6f);     // shining down on the desk, just under the drop ceiling
 const glm::vec3 LOBBY_SPOT_DIR = glm::vec3(0.0f, -1.0f, 0.0f);
 const glm::vec3 LOBBY_PLAYER_START = glm::vec3(0.0f, 0.0f, 3.75f);  // back from the surgery room: just inside its door, behind the desk
 const float     LOBBY_PLAYER_START_YAW = -90.0f;                    // facing into the room
@@ -172,8 +177,13 @@ const float SURGERY_MIN_Z = -5.2f, SURGERY_MAX_Z = 5.2f;
 // the four wall lamps
 const std::vector<glm::vec3> SURGERY_POINT_LIGHTS = {
     glm::vec3(-4.6f, 3.1f, -1.86f), glm::vec3(-4.6f, 3.1f, 1.86f),
-    glm::vec3( 4.6f, 3.1f, -1.86f), glm::vec3( 4.6f, 3.1f, 1.86f)
+    glm::vec3( 4.6f, 3.1f, -1.86f), glm::vec3( 4.6f, 3.1f, 1.86f),
+    // the ceiling light panels (surgery_ceiling.obj), just under each one
+    glm::vec3(-3.36f, 3.2f, -2.44f), glm::vec3(-3.36f, 3.2f, 2.44f), glm::vec3(-0.92f, 3.2f, 0.0f),
+    glm::vec3(-0.92f, 3.2f,  4.88f), glm::vec3( 1.52f, 3.2f, -2.44f), glm::vec3( 1.52f, 3.2f, 4.88f),
+    glm::vec3( 3.96f, 3.2f,  0.0f),  glm::vec3( 3.96f, 3.2f, -4.88f)
 };
+const std::vector<float> SURGERY_POINT_LIGHT_LEVELS = { 1.0f, 1.0f, 1.0f, 1.0f, 0.2f, 0.2f, 0.2f, 0.2f, 0.2f, 0.2f, 0.2f, 0.2f };
 const glm::vec3 SURGERY_SPOT_POS = glm::vec3(-1.5f, 2.8f, -3.62f);  // the surgical lamp over the table
 const glm::vec3 SURGERY_SPOT_DIR = glm::vec3(0.0f, -1.0f, 0.0f);
 const glm::vec3 SURGERY_PLAYER_START = glm::vec3(0.0f, 0.0f, 4.5f); // just inside the door, facing into the room (-z)
@@ -183,7 +193,7 @@ const float     SURGERY_PLAYER_START_YAW = -90.0f;
 // =====================================================================================
 //  8. LIGHTS
 // =====================================================================================
-const int MAX_POINT_LIGHTS = 6;           // must match MAX_POINT_LIGHTS in lighting.frag
+const int MAX_POINT_LIGHTS = 16;          // must match MAX_POINT_LIGHTS in lighting.frag
 
 // starting state of the light keys
 const bool  START_LAMPS_ON = true;        // L

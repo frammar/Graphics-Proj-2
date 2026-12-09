@@ -45,7 +45,7 @@ struct SpotLight {
     vec3 specular;
 };
 
-#define MAX_POINT_LIGHTS 6
+#define MAX_POINT_LIGHTS 16
 
 uniform Material material;
 uniform int seeThrough;           // 1 for glass (map_d): keep the image's alpha and blend, set in mesh.h

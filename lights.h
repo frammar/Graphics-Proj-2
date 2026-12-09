@@ -25,7 +25,7 @@ glm::vec3 colorShift = glm::vec3(1.0f);                    // multiplies every l
 float extraFog = 0.0f;                                     // added to fogDensity (darkness closes in)
 float spotLevel = 1.0f;                                    // 0..1: the surgical lamp is dead / flickering / on (interaction.h)
 glm::vec3 spotDirOffset = glm::vec3(0.0f);                 // added to the spot direction (the lamp sways)
-float lampFlicker[MAX_POINT_LIGHTS] = { 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f };  // each lamp flickers on its own
+float lampFlicker[MAX_POINT_LIGHTS];                       // each lamp flickers on its own (1 = steady, set in initHorror)
 float lightning = 0.0f;                                    // 0..1, a flash of the moonlight
 float flashFlicker = 1.0f;                                 // multiplies the flashlight (horror: flickers, dies)
 
@@ -82,7 +82,8 @@ void setLights(Shader& s, const Scene& sc, int sceneIndex, glm::vec3 viewPos, gl
     for (int i = 0; i < count; i++)
     {
         std::string name = "pointLights[" + std::to_string(i) + "]";
-        glm::vec3 lamp = base * lampFlicker[i];
+        float level = i < (int)sc.pointLightLevels.size() ? sc.pointLightLevels[i] : 1.0f;
+        glm::vec3 lamp = base * lampFlicker[i] * level;
         s.setVec3(name + ".position", sc.pointLightPositions[i]);
         float strength = sceneLampStrength[sceneIndex];
         s.setVec3(name + ".ambient", lamp * LAMP_AMBIENT);

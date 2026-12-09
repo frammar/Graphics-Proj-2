@@ -1,0 +1,11 @@
+# lobby_ceiling: drop-ceiling sections + fallen tiles, and light panels left on a faint emergency glow (the power is out)
+newmtl MAT_HospitalCeiling
+Kd 1 1 1
+Ks 0.1 0.1 0.1
+map_Kd ceiling_tiles.jpg
+
+newmtl light_panel
+Kd 1 1 1
+Ks 0.3 0.3 0.3
+map_Kd light_panel.png
+map_Ke light_panel_dim.png
