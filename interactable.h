@@ -50,10 +50,40 @@ struct Interactable
     int needs = -1;               // -1 = always available
     bool used = false;            // set the first time this interaction finishes
 
-    // attract: until it has been used, the flash object glitches on by itself every few seconds,
-    // to draw the player to it (e.g. the TV at the start of the game)
+    // attract: once `needs` is done and until it has been used, it flickers by itself every attractPeriod
+    // seconds (two quick blinks of attractObject and a glow of attractColor, with attractSound),
+    // to draw the player to it (e.g. the TV at the start of the game, the heartbeat on the monitor)
     bool attract = false;
     float attractTimer = 0.0f;
+    float attractPeriod = 4.0f;
+    int attractObject = -1;       // object shown during the blinks (-1 = only the glow)
+    glm::vec3 attractColor = glm::vec3(1.0f);
+    const char* attractSound = nullptr;
+
+    // stays: ANIM_TRANSLATE moves once by `amount` and keeps the new position, instead of going out and
+    // back; it can only be used once (e.g. pushing the wheelchair back where it belongs)
+    bool stays = false;
+
+    // automatic: never reacts to E. It plays by itself once `needs` is done and the player is within
+    // autoRange of the object: moves by autoMove and turns by autoTurn over autoTime seconds, plays `sound`,
+    // and stays there (e.g. the wheelchair rolling out on its own, the jar falling off the cabinet)
+    bool automatic = false;
+    float autoRange = 0.0f;       // 0 = starts as soon as `needs` is done
+    glm::vec3 autoMove = glm::vec3(0.0f);
+    glm::vec3 autoTurn = glm::vec3(0.0f);
+    float autoTime = 1.0f;
+    bool autoFall = false;        // speeds up like something falling, instead of a smooth start and stop
+    bool autoHide = false;        // disappears at the end (e.g. the jar shatters)
+    int carries = -1;             // another object at the same spot and size that moves along with it
+    bool moveOnE = false;         // play this move as an E interaction instead (camera on it); `used` is set the
+                                  // moment the move ends, so steps that need it start while the camera is still there
+    float autoTimer = -1.0f;      // -1 = not started
+    float autoSeeAngle = 0.0f;    // > 0: only starts while the player looks within this many degrees of it
+    glm::vec4 autoNotIn = glm::vec4(0.0f);   // minX, maxX, minZ, maxZ: doesn't start while the player is inside
+
+    // game over: after its animation the object leaps at the camera, the screen goes black, and the
+    // player is shown from behind as revealObject (the zombie) with GAME OVER. Control never comes back.
+    bool gameOver = false;
 
     // reveal: an object (index in Scene::objects, normally hidden) that appears when this finishes, once
     // (e.g. the key that drops out of the vending machine)

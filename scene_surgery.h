@@ -8,6 +8,14 @@
 //                   closed off by curtains with a small gap the player can slip through.
 // Right side: oxygen tanks on the back wall, the sofa, then the recovery bed by the door facing the sofa.
 // Left wall: a double glass cabinet and a low cabinet.
+//
+// The story ("Patient 7"): the surgery went wrong and the patient crawled off the table (the blood trail).
+// Each step only starts once the one before it is done:
+//   heart monitor beats on its own -> E: it flatlines -> the wheelchair rolls out by itself ->
+//   E: push it back, a PATIENT 7 wristband is left on the floor -> E: read it -> the surgical lamp
+//   starts flickering -> E: swing it, the specimen jar starts glowing green -> walking toward the jar,
+//   the food tray rolls across the door -> E: the jar falls and shatters, spilling the specimen ->
+//   E: it swells, then leaps at your face -> you are the zombie: GAME OVER.
 void buildSurgery(Scene& s)
 {
     // load each model once
@@ -38,6 +46,10 @@ void buildSurgery(Scene& s)
     Model* blood    = new Model("models/surgery/room_blood/room_blood.obj");
     // the heart monitor's screen only, with a red flatline; hidden until the monitor interaction flashes it
     Model* flatline = new Model("models/surgery/monitor_flatline/monitor_flatline.obj");
+    // story props, hidden until their step: the patient's wristband, the smashed jar, and the player as a zombie
+    Model* wrist    = new Model("models/surgery/wristband/wristband.obj");
+    Model* broken   = new Model("models/surgery/broken_jar/broken_jar.obj");
+    Model* zombie   = new Model("models/player/zombie_cop/zombie_cop.obj");
 
     // place them: model, position, rotation (degrees), scale
     // the room is stretched taller (7.0 on y) so the surgical machine fits under the ceiling
@@ -86,6 +98,13 @@ void buildSurgery(Scene& s)
     // (opaque and far from the glass, so drawing it after the jar is fine)
     s.objects.push_back({ flatline, glm::vec3( 0.65f, 0.09f,  -5.1f),  glm::vec3(0.0f, 180.0f, 0.0f), glm::vec3(0.02f), glm::vec3(1.0f), false }); // 20
 
+    // left where the wheelchair stood once it is pushed back (label toward the room)
+    s.objects.push_back({ wrist,    glm::vec3( 2.0f,  0.015f, -2.4f),  glm::vec3(0.0f),               glm::vec3(2.2f),  glm::vec3(1.0f), false }); // 21
+    // where the jar lands when it falls off the cabinet
+    s.objects.push_back({ broken,   glm::vec3( 1.75f, 0.0f,    4.75f), glm::vec3(0.0f, 30.0f, 0.0f),  glm::vec3(1.0f),  glm::vec3(1.0f), false }); // 22
+    // the ending: placed where the player stands when it happens
+    s.objects.push_back({ zombie,   glm::vec3(0.0f),                    glm::vec3(0.0f),               glm::vec3(0.0108f), glm::vec3(1.0f), false }); // 23
+
     // the player can't walk past these
     s.minX = -4.3f;  s.maxX = 4.3f;
     s.minZ = -5.2f;  s.maxZ = 5.2f;
@@ -109,7 +128,7 @@ void buildSurgery(Scene& s)
     // (the locked door that needs the key is in the lobby)
     Interactable doorI;
     doorI.objectIndex = 16;
-    doorI.range = 1.6f;
+    doorI.range = 0.85f;                // short: once the tray is across the doorway the player can't get this close
     doorI.viewAngle = 35.0f;
     doorI.cameraPosition = glm::vec3(0.0f, 1.3f, 2.2f);
     doorI.cameraTarget = glm::vec3(0.0f, 1.3f, 5.63f);
@@ -119,21 +138,30 @@ void buildSurgery(Scene& s)
     doorI.sound = "sounds/door_open.wav";
     s.interactables.push_back(doorI);
 
-    // surgical lamp (rotation): spins two full turns, so it ends where it started
+    // Interactable indices: 0 door, 1 lamp, 2 monitor, 3 wheelchair rolls out, 4 wheelchair, 5 wristband,
+    // 6 tray rolls across the door, 7 jar (falls on E), 8 specimen spills, 9 specimen (the end)
+
+    // surgical lamp (rotation): flickers and buzzes once the wristband is read; spins two full turns,
+    // and after that the specimen jar glows
     Interactable lampI;
     lampI.objectIndex = 2;
     lampI.range = 2.6f;
     lampI.viewAngle = 35.0f;
-    lampI.cameraPosition = glm::vec3(-0.5f, 2.3f, -2.5f);
-    lampI.cameraTarget = glm::vec3(-1.5f, 3.3f, -3.62f);
+    lampI.cameraPosition = glm::vec3(0.4f, 1.3f, -2.4f);    // low, looking up at the lamp heads (2.0..2.7 high)
+    lampI.cameraTarget = glm::vec3(-1.5f, 2.5f, -3.62f);
     lampI.animation = ANIM_ROTATE;
     lampI.duration = 4.0f;
     lampI.amount = glm::vec3(0.0f, 720.0f, 0.0f);
     lampI.sound = "sounds/lamp.wav";
+    lampI.needs = 5;                    // after reading the wristband
+    lampI.attract = true;
+    lampI.attractPeriod = 1.3f;
+    lampI.attractColor = glm::vec3(1.0f, 0.95f, 0.8f);
+    lampI.attractSound = "sounds/lamp_buzz.wav";
     s.interactables.push_back(lampI);
 
-    // heart monitor (color): the screen flatlines, flashing a red flat line three times
-    // and lighting the corner red each time; the monitor itself keeps its colour
+    // heart monitor (color): beats green by itself when you come in (the first thing to check);
+    // E: the screen flatlines, flashing a red flat line three times and lighting the corner red
     Interactable monitorI;
     monitorI.objectIndex = 4;
     monitorI.range = 2.2f;
@@ -146,33 +174,120 @@ void buildSurgery(Scene& s)
     monitorI.repeats = 3;
     monitorI.flashObject = 20;          // the red flatline over the screen
     monitorI.sound = "sounds/monitor.wav";
+    monitorI.attract = true;            // a heartbeat: two quick green pulses every second
+    monitorI.attractPeriod = 1.0f;
+    monitorI.attractColor = glm::vec3(0.2f, 1.0f, 0.35f);
+    monitorI.attractSound = "sounds/heartbeat.wav";
     s.interactables.push_back(monitorI);
 
-    // wheelchair (translation): rolls out from the tanks and back
+    // once the patient flatlines, the wheelchair rolls out from the tanks on its own, into the middle of
+    // the room. It waits until the player is out of the curtains and looking its way, so it's seen moving.
+    Interactable wheelRollI;
+    wheelRollI.objectIndex = 7;
+    wheelRollI.automatic = true;
+    wheelRollI.needs = 2;
+    wheelRollI.autoNotIn = glm::vec4(-4.7f, 1.4f, -5.6f, -2.0f);   // the curtained operating corner
+    wheelRollI.autoSeeAngle = 40.0f;
+    wheelRollI.autoMove = glm::vec3(-1.2f, 0.0f, 1.5f);   // from (3.2, -3.9) to (2.0, -2.4)
+    wheelRollI.autoTime = 2.5f;
+    wheelRollI.sound = "sounds/wheelchair.wav";
+    s.interactables.push_back(wheelRollI);
+
+    // wheelchair (translation): E pushes it back where it was; the patient's wristband is left on the floor
     Interactable wheelI;
     wheelI.objectIndex = 7;
-    wheelI.range = 2.0f;
+    wheelI.range = 2.4f;
     wheelI.viewAngle = 30.0f;
-    wheelI.cameraPosition = glm::vec3(1.4f, 1.5f, -2.3f);
-    wheelI.cameraTarget = glm::vec3(2.8f, 0.5f, -3.9f);
+    wheelI.cameraPosition = glm::vec3(1.0f, 1.5f, -0.6f);
+    wheelI.cameraTarget = glm::vec3(2.0f, 0.5f, -2.4f);
     wheelI.animation = ANIM_TRANSLATE;
-    wheelI.duration = 3.0f;
-    wheelI.amount = glm::vec3(-1.0f, 0.0f, 0.0f);
+    wheelI.duration = 2.5f;
+    wheelI.amount = glm::vec3(1.2f, 0.0f, -1.5f);   // back the way it came
+    wheelI.stays = true;
+    wheelI.needs = 3;
+    wheelI.revealObject = 21;
     wheelI.sound = "sounds/wheelchair.wav";
     s.interactables.push_back(wheelI);
 
-    // specimen jar (scaling): the jar swells twice as if something inside is pushing out
-    // (the jar is scaled, not the specimen: the dirty glass hides the specimen)
+    // wristband (picked up): it comes up off the floor into the player's view, label tilted toward them
+    // ("PATIENT 7 - SPECIMEN REMOVED"), stays a moment to be read, then it's gone into their pocket
+    Interactable wristI;
+    wristI.objectIndex = 21;
+    wristI.range = 1.6f;
+    wristI.viewAngle = 45.0f;
+    wristI.moveOnE = true;
+    wristI.isPickup = true;
+    wristI.autoMove = glm::vec3(0.0f, 0.93f, 0.3f);    // up to (2.0, 0.945, -2.1)
+    wristI.autoTurn = glm::vec3(-15.0f, 0.0f, 0.0f);   // label (on the band's +z side) tips up to the camera
+    wristI.autoTime = 1.0f;
+    wristI.duration = 3.5f;
+    wristI.cameraPosition = glm::vec3(2.0f, 1.01f, -1.84f);
+    wristI.cameraTarget = glm::vec3(2.0f, 0.96f, -2.03f);   // where the label ends up
+    wristI.needs = 4;
+    wristI.sound = "sounds/paper.wav";
+    s.interactables.push_back(wristI);
+
+    // on the way to the glowing jar, the food tray rolls across the room by itself and turns side-on
+    // in front of the door, so the player can't leave any more (the door's short range does the rest)
+    Interactable trayI;
+    trayI.objectIndex = 12;
+    trayI.automatic = true;
+    trayI.needs = 1;
+    trayI.autoRange = 2.2f;
+    trayI.autoMove = glm::vec3(-2.35f, 0.0f, 2.0f);   // from (2.35, 3.2) to (0, 5.2), in front of the doorway
+    trayI.autoTurn = glm::vec3(0.0f, -90.0f, 0.0f);   // long side across the door
+    trayI.autoTime = 1.3f;
+    trayI.sound = "sounds/tray_crash.wav";
+    s.interactables.push_back(trayI);
+
+    // specimen jar (E): glows green after the lamp; E tips it off the cabinet and it shatters on the floor
+    Interactable jarI;
+    jarI.objectIndex = 19;
+    jarI.moveOnE = true;                // E: the camera watches it tip over, fall and smash, and the specimen crawl out
+    jarI.range = 2.2f;
+    jarI.viewAngle = 35.0f;
+    jarI.duration = 2.6f;               // fall (0.45 s), then the specimen spills out (0.8 s), then a moment to look
+    jarI.needs = 1;
+    jarI.autoMove = glm::vec3(0.0f, -1.047f, -0.45f);
+    jarI.autoTurn = glm::vec3(-70.0f, 0.0f, 0.0f);   // tips toward the player
+    jarI.autoTime = 0.45f;
+    jarI.autoFall = true;
+    jarI.autoHide = true;
+    jarI.revealObject = 22;             // the puddle and glass
+    jarI.carries = 14;                  // the specimen falls inside it
+    jarI.sound = "sounds/glass_break.wav";
+    jarI.cameraPosition = glm::vec3(1.75f, 1.3f, 2.8f);   // far enough back to see the cabinet top and the floor
+    jarI.cameraTarget = glm::vec3(1.75f, 0.75f, 4.7f);
+    jarI.attract = true;
+    jarI.attractPeriod = 2.0f;
+    jarI.attractColor = glm::vec3(0.3f, 1.0f, 0.2f);
+    s.interactables.push_back(jarI);
+
+    // out of the broken glass, the specimen slides out, rises and rears back onto its body,
+    // its tentacled underside (the model's -y end) pointing straight at the camera
+    Interactable spillI;
+    spillI.objectIndex = 14;
+    spillI.automatic = true;
+    spillI.needs = 7;
+    spillI.autoMove = glm::vec3(0.0f, 0.075f, -0.2f);   // lying on its back its body is 7.5 cm thick, so lift it out of the floor
+    spillI.autoTurn = glm::vec3(160.0f, 0.0f, 0.0f);    // from lying (-70, as the jar fell) to 90: head away, tentacles toward the player
+    spillI.autoTime = 0.8f;
+    s.interactables.push_back(spillI);
+
+    // specimen (scaling), the end: swells twice as if breathing, then leaps at the player's face
     Interactable specimenI;
-    specimenI.objectIndex = 19;
-    specimenI.range = 1.6f;
-    specimenI.viewAngle = 30.0f;
-    specimenI.cameraPosition = glm::vec3(1.75f, 1.5f, 4.5f);
-    specimenI.cameraTarget = glm::vec3(1.75f, 1.25f, 5.2f);
+    specimenI.objectIndex = 14;
+    specimenI.range = 1.8f;
+    specimenI.viewAngle = 35.0f;
+    specimenI.cameraPosition = glm::vec3(1.75f, 0.9f, 3.7f);
+    specimenI.cameraTarget = glm::vec3(1.75f, 0.18f, 4.55f);
     specimenI.animation = ANIM_SCALE;
-    specimenI.duration = 3.0f;
-    specimenI.amount = glm::vec3(1.25f);
+    specimenI.duration = 2.6f;
+    specimenI.amount = glm::vec3(1.35f);
     specimenI.repeats = 2;
+    specimenI.needs = 8;
+    specimenI.gameOver = true;
+    specimenI.revealObject = 23;        // the zombie
     specimenI.sound = "sounds/specimen.wav";
     s.interactables.push_back(specimenI);
 }

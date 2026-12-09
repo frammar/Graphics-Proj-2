@@ -197,6 +197,9 @@ void buildLobby(Scene& s)
     tvI.flashColor = glm::vec3(0.2f, 0.8f, 1.0f);
     tvI.sound = "sounds/tv_static.wav";
     tvI.attract = true;                 // until it is used, the prompt glitches through by itself every 4 s
+    tvI.attractObject = 17;             // the "Go to the surgery room!" picture
+    tvI.attractColor = tvI.flashColor;
+    tvI.attractSound = tvI.sound;
     s.interactables.push_back(tvI);
 
     // wet floor sign (rotation): it falls over on its own when the player walks past (no E needed);

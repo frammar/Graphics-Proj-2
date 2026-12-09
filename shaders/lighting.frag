@@ -48,6 +48,7 @@ struct SpotLight {
 #define MAX_POINT_LIGHTS 4
 
 uniform Material material;
+uniform int seeThrough;           // 1 for glass (map_d): keep the image's alpha and blend, set in mesh.h
 uniform int hasEmissive;          // 1 if this mesh has a glow image, set in mesh.h
 uniform float highlight;          // 0 = normal; above 0 = the object the player can press E on glows at its edges
 uniform vec3 tint;                // per-object color from main.cpp (interaction color change, fades, highlight)
@@ -79,7 +80,7 @@ void main()
 {
     vec4 texColor = texture(material.texture_diffuse1, TexCoords);
     // skip see-through pixels (e.g. around the bloody handprint) so only the print is drawn
-    if (texColor.a < 0.1)
+    if (texColor.a < (seeThrough == 1 ? 0.01 : 0.1))
         discard;
     vec3 color = texColor.rgb;
 
@@ -112,7 +113,7 @@ void main()
     float rim = pow(1.0 - max(dot(norm, viewDir), 0.0), 2.0);
     result += vec3(1.0, 0.9, 0.65) * (0.12 + 0.8 * rim) * highlight;
 
-    FragColor = vec4(result * tint, 1.0);
+    FragColor = vec4(result * tint, seeThrough == 1 ? texColor.a : 1.0);
 }
 
 // light that comes from far away in one direction (moonlight)

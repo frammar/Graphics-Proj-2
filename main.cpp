@@ -131,6 +131,9 @@ glm::mat4 makeModelMat(const SceneObject& obj)
 
 void draw_scene(Scene& sc, Shader& shader)
 {
+    // glass (see-through meshes) blends over what is behind it; opaque meshes have alpha 1
+    glEnable(GL_BLEND);
+    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
     int activeObj = -1;
     if (inter.active >= 0)
         activeObj = sc.interactables[inter.active].objectIndex;
@@ -213,6 +216,11 @@ int main() {
 
         updateInteraction(scenes[curScene], deltaTime);
         updateAutomatic(scenes[curScene], player, deltaTime);
+        if (collisionChanged)   // something was moved for good (e.g. the tray across the door)
+        {
+            buildCollisionGrid(grids[curScene], scenes[curScene]);
+            collisionChanged = false;
+        }
         if (inter.switchTo >= 0)
             switchScene(inter.switchTo);
 

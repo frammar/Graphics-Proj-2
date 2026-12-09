@@ -13,7 +13,8 @@
 // e.g. the curtain enclosure keeps its gap, and the player can walk around an L-shaped desk.
 //
 // The grid is built once per scene, after the scene's objects are placed.
-// If an object is moved for good later, call buildCollisionGrid again for that scene.
+// If an object is moved for good later, call buildCollisionGrid again for that scene
+// (main.cpp does this whenever interaction.h sets collisionChanged).
 
 #include <vector>
 #include <cmath>
@@ -92,8 +93,8 @@ void buildCollisionGrid(CollisionGrid& g, const Scene& sc)
     for (int i = 0; i < (int)sc.objects.size(); i++)
     {
         const SceneObject& o = sc.objects[i];
-        if (o.model == nullptr)
-            continue;
+        if (o.model == nullptr || !o.visible)
+            continue;                   // hidden things (e.g. the zombie waiting for the ending) don't block
 
         glm::mat4 M = makeModelMat(o);
         for (int m = 0; m < (int)o.model->meshes.size(); m++)

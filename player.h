@@ -21,7 +21,7 @@ struct Player
     bool thirdPerson = false;     // false = first-person, true = third-person
 };
 
-const float TurnSpeed = 90.0f;
+const float TurnSpeed = 150.0f;
 const float eye_height = 1.6f;
 const float PLAYER_SCALE = 1.25f;
 
@@ -31,7 +31,7 @@ const float TP_SIDE = 0.2f;    // how far to the side of the player it sits
 const float waistY = 1.1f;
 const float headY = 1.75f;
 const float min_behind = 0.25f;
-const float tp_min_pitch = -15.0f, TP_MAX_PITCH = 25.0f;
+const float tp_min_pitch = -35.0f, TP_MAX_PITCH = 25.0f;   // low enough to see the floor; lower pushes the camera into the ceiling
 
 glm::vec3 flatForward(const Player& p)
 {

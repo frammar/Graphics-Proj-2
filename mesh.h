@@ -34,6 +34,7 @@ public:
     std::vector<unsigned int> indices;
     std::vector<Texture>      textures;
     unsigned int VAO;
+    bool seeThrough = false;      // material has a see-through map (map_d): glass, drawn blended
 
     Mesh(std::vector<Vertex> vertices, std::vector<unsigned int> indices, std::vector<Texture> textures)
         : vertices(std::move(vertices)), indices(std::move(indices)), textures(std::move(textures))
@@ -68,11 +69,16 @@ public:
             glBindTexture(GL_TEXTURE_2D, textures[i].id);
         }
         shader.setInt("hasEmissive", emissiveNr > 1);
+        shader.setInt("seeThrough", seeThrough);
         glActiveTexture(GL_TEXTURE0); // reset to a sane default for whatever draws next
 
+        // glass doesn't write depth, so it never hides what is drawn behind it afterwards
+        if (seeThrough)
+            glDepthMask(GL_FALSE);
         glBindVertexArray(VAO);
         glDrawElements(GL_TRIANGLES, (unsigned int)indices.size(), GL_UNSIGNED_INT, 0);
         glBindVertexArray(0);
+        glDepthMask(GL_TRUE);
     }
 
 private:

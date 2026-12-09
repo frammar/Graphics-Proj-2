@@ -112,6 +112,7 @@ private:
         for (unsigned int i = 0; i < mesh->mNumFaces; i++)
         {
             aiFace face = mesh->mFaces[i];
+            if (face.mNumIndices != 3) continue;   // some .obj files also hold loose edges (2 indices); drawn as triangles they become long streaks
             for (unsigned int j = 0; j < face.mNumIndices; j++)
                 indices.push_back(face.mIndices[j]);
         }
@@ -125,6 +126,10 @@ private:
             textures.insert(textures.end(), specularMaps.begin(), specularMaps.end());
             auto emissiveMaps = loadMaterialTextures(material, aiTextureType_EMISSIVE, "texture_emissive");
             textures.insert(textures.end(), emissiveMaps.begin(), emissiveMaps.end());
+            // a see-through map (map_d in the .mtl) marks glass; its alpha comes from the colour image
+            Mesh m(vertices, indices, textures);
+            m.seeThrough = material->GetTextureCount(aiTextureType_OPACITY) > 0;
+            return m;
         }
 
         return Mesh(vertices, indices, textures);

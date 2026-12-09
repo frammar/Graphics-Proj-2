@@ -19,6 +19,8 @@ struct Message
 Message msgLocked;                // "It's locked. I need a key."
 Message msgKeyPicked;             // "Picked up surgery room key."
 Message msgKeyUsed;               // "Surgery room key was used."
+Message msgGameOver;              // the bloody GAME OVER at the end
+float gameOverTime = -1.0f;       // seconds since the game ended (-1 = still playing)
 Message msgPrompt;                // "PRESS E TO INTERACT", shown while the player looks at something they can use
 
 Message* shownMessage = nullptr;  // message on screen right now (nullptr = none)
@@ -64,6 +66,7 @@ void initMessages()
     msgKeyPicked = loadMessage("msg_key_picked.png");
     msgKeyUsed = loadMessage("msg_key_used.png");
     msgPrompt = loadMessage("prompt_interact.png");
+    msgGameOver = loadMessage("game_over.png");
 }
 
 void showMessage(Message& m)
@@ -112,6 +115,14 @@ void drawPrompt(bool canInteract, float dt, int screenW, int screenH)
 // Call every frame after the scene is drawn, so the message is on top.
 void drawMessage(float dt, int screenW, int screenH)
 {
+    if (gameOverTime >= 0.0f && screenH > 0)
+    {
+        // GAME OVER: fades in slowly once the zombie shows, big, in the bottom half (the face is above it)
+        gameOverTime += dt;
+        float a = glm::clamp((gameOverTime - 1.0f) / 1.5f, 0.0f, 1.0f);
+        if (a > 0.0f)
+            drawImage(msgGameOver, a, -0.85f, 0.45f, screenW, screenH);
+    }
     if (shownMessage == nullptr || screenH == 0)
         return;
     messageTimer -= dt;
