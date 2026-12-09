@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdlib>
+#include <iostream>
 #include <cmath>
 #include <vector>
 #include <glm/glm.hpp>
@@ -66,24 +67,38 @@ void addHorrorObject(int scene, int index, AnimationType animation, glm::vec3 am
 // Pick the objects and save their starting transforms. Call once, after both scenes are built.
 void initHorror(Scene scenes[])
 {
+    // Only objects that are NOT interactable (those are skipped below, with a console message).
+    // Each scene uses rotation, translation and scaling.
+
     // surgery (scene 1)
     addHorrorObject(1, 10, ANIM_ROTATE,    glm::vec3(0.0f, 0.0f, 6.0f),   1.3f);  // IV drip tilts back and forth
-    addHorrorObject(1, 12, ANIM_TRANSLATE, glm::vec3(0.0f, 0.0f, 0.15f),  0.7f);  // food table slides by itself
-    addHorrorObject(1, 14, ANIM_SCALE,     glm::vec3(0.15f),              2.0f);  // specimen in the cabinet "breathes"
+    addHorrorObject(1,  3, ANIM_ROTATE,    glm::vec3(0.0f, 8.0f, 0.0f),   0.5f);  // surgical machine sways on its ceiling arm
+    addHorrorObject(1,  9, ANIM_TRANSLATE, glm::vec3(0.0f, 0.0f, -0.25f), 0.6f);  // hospital bed slowly rolls
+    addHorrorObject(1,  5, ANIM_SCALE,     glm::vec3(0.03f, 0.0f, 0.03f), 1.5f);  // curtain billows
 
-    // lobby (scene 0): M3, add 2-3 non-interactive lobby objects here once buildLobby places them, e.g.
-    // addHorrorObject(0, <index>, ANIM_ROTATE, glm::vec3(0.0f, 15.0f, 0.0f), 0.5f);
+    // lobby (scene 0)
+    addHorrorObject(0, 11, ANIM_TRANSLATE, glm::vec3(0.0f, 0.0f, -0.3f),  0.5f);  // wheelchair creeps forward and back
+    addHorrorObject(0,  9, ANIM_ROTATE,    glm::vec3(0.0f, 0.0f, 4.0f),   1.1f);  // bulletin board swings on the wall
+    addHorrorObject(0, 10, ANIM_SCALE,     glm::vec3(0.08f),              1.8f);  // dead plant "breathes"
 
     for (int i = 0; i < (int)horrorObjects.size(); i++)
     {
         HorrorObject& h = horrorObjects[i];
         Scene& sc = scenes[h.scene];
         h.valid = h.index >= 0 && h.index < (int)sc.objects.size();
+        if (!h.valid)
+            std::cout << "horror.h: scene " << h.scene << " has no object " << h.index << ", skipped" << std::endl;
 
         // never move an interactable object (its interaction saves and resets its transform)
         for (int k = 0; k < (int)sc.interactables.size(); k++)
-            if (sc.interactables[k].objectIndex == h.index)
+        {
+            if (h.valid && sc.interactables[k].objectIndex == h.index)
+            {
                 h.valid = false;
+                std::cout << "horror.h: scene " << h.scene << " object " << h.index
+                          << " is interactable, skipped (pick another object)" << std::endl;
+            }
+        }
 
         if (h.valid)
         {

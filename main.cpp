@@ -267,7 +267,8 @@ int main() {
         // the camera's position is the last column of the inverse view matrix
         // (works in first person, third person and during interactions)
         glm::vec3 camPos = glm::vec3(glm::inverse(view)[3]);
-        setLights(ourShader, sc, camPos, eye_pos(player));
+        overviewView = (viewMode != VIEW_PERSP && inter.active < 0);   // Top/Front/Side: no darkness
+        setLights(ourShader, sc, curScene, camPos, eye_pos(player));
         useShadowMap(ourShader, lightSpace);
 
         draw_scene(scenes[curScene], ourShader);

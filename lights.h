@@ -17,7 +17,11 @@ bool lampsOn = true;                                       // L: wall lamps on/o
 float lightLevel = 1.0f;                                   // [ and ]: wall lamp brightness, 0 to 1.5
 int spotColorIndex = 0;                                    // K: which spotlight color
 
-glm::vec3 pointColor = glm::vec3(0.9f, 1.0f, 1.2f);       // cold blue-grey wall lamps (times 0.5 below)
+// lamp color for each scene (times 0.5 below)
+glm::vec3 sceneLampColors[2] = {
+    glm::vec3(0.8f, 1.0f, 0.85f),   // 0 lobby: sickly greenish fluorescent tubes
+    glm::vec3(0.9f, 1.0f, 1.2f)     // 1 surgery: cold blue-grey wall lamps
+};
 
 // spotlight colors the K key cycles through
 const int NUM_SPOT_COLORS = 4;
@@ -41,19 +45,22 @@ glm::vec3 eventLightColor = glm::vec3(1.0f);
 float eventLightStrength = 0.0f;                           // 0 = off
 
 // darkness around the player: things fade into black the farther they are.
-// 0 = no darkness; bigger = it closes in more. The overview views (top/front/side)
-// should set this lower so the whole scene can still be seen.
+// 0 = no darkness; bigger = it closes in more.
 float fogDensity = 0.10f;
 glm::vec3 fogColor = glm::vec3(0.005f, 0.005f, 0.008f);   // almost black; also the background color
+bool overviewView = false;   // true in the Top/Front/Side views (main.cpp): no darkness, the whole room shows
 
-void setLights(Shader& s, const Scene& sc, glm::vec3 viewPos, glm::vec3 playerPos)
+void setLights(Shader& s, const Scene& sc, int sceneIndex, glm::vec3 viewPos, glm::vec3 playerPos)
 {
     s.setVec3("viewPos", viewPos);
     s.setFloat("shininess", 32.0f);
     s.setFloat("specularStrength", 0.3f);
 
     s.setVec3("playerPos", playerPos);
-    s.setFloat("fogDensity", fogDensity + extraFog);
+    if (overviewView)
+        s.setFloat("fogDensity", 0.0f);
+    else
+        s.setFloat("fogDensity", fogDensity + extraFog);
     s.setVec3("fogColor", fogColor);
     s.setFloat("emissiveLevel", flicker);   // glowing lamp rings and screens flicker with the lights
 
@@ -65,7 +72,7 @@ void setLights(Shader& s, const Scene& sc, glm::vec3 viewPos, glm::vec3 playerPo
 
     // point lights: the room's lamps, at the positions the scene file gives
     // the lamps' final color: base color, horror color shift, key brightness, horror flicker, on/off
-    glm::vec3 lamp = pointColor * colorShift * lightLevel * flicker;
+    glm::vec3 lamp = sceneLampColors[sceneIndex] * colorShift * lightLevel * flicker;
     if (!lampsOn)
         lamp = glm::vec3(0.0f);
 
