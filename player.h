@@ -53,8 +53,32 @@ glm::vec3 eye_pos(const Player& p)
     return p.position + glm::vec3(0.0f, eye_height, 0.0f);
 }
 
+// Body motion for the player model (seen in third person), so it doesn't stand frozen:
+// standing still it breathes (slow small rise and fall), walking it bobs with each step
+// and sways a little left and right. Only the drawing moves; the real position doesn't.
+float bodyTime = 0.0f;     // seconds, drives the breathing
+float walkPhase = 0.0f;    // advances while walking, drives the steps
+float walkBlend = 0.0f;    // 0 = standing, 1 = walking; glides between them so it never jumps
+const float STEPS_PER_SECOND = 1.8f;   // one full cycle = two steps (left foot, right foot)
+
+void updateBodyMotion(bool moving, float dt)
+{
+    bodyTime += dt;
+    if (moving)
+        walkPhase += dt * STEPS_PER_SECOND * 6.2832f;
+
+    // glide toward walking (1) or standing (0), about 5 times the gap per second
+    float target = moving ? 1.0f : 0.0f;
+    float k = 5.0f * dt;
+    if (k > 1.0f)
+        k = 1.0f;
+    walkBlend += (target - walkBlend) * k;
+}
+
 void move_player(Player& p, int fwd, int side, float dt, const CollisionGrid& grid)
 {
+    updateBodyMotion(fwd != 0 || side != 0, dt);
+
     glm::vec3 f = flatForward(p);
     glm::vec3 Right = glm::normalize(glm::cross(f, glm::vec3(0.0f, 1.0f, 0.0f)));
 
@@ -284,9 +308,21 @@ void drawPlayer(Player& p, Shader& sh)
 {
     if (p.model == nullptr) return;
 
+    // breathing while standing: half a centimetre up and down, one breath every 4 seconds
+    float breathe = 0.005f * sin(bodyTime * 6.2832f / 4.0f) * (1.0f - walkBlend);
+    // walking: abs(sin) gives one bump per step (two per cycle), about 1 cm high;
+    // the sway goes once to each side per cycle, toward the foot that is down
+    float step = 0.012f * fabs(sin(walkPhase)) * walkBlend;
+    float sway = 0.008f * sin(walkPhase) * walkBlend;     // sideways shift, metres
+    float lean = 0.6f * sin(walkPhase) * walkBlend;       // sideways lean, degrees
+
+    glm::vec3 right = glm::normalize(glm::cross(flatForward(p), glm::vec3(0.0f, 1.0f, 0.0f)));
+    glm::vec3 offset = glm::vec3(0.0f, breathe + step, 0.0f) + right * sway;
+
     glm::mat4 M = glm::mat4(1.0f);
-    M = glm::translate(M, p.position);
+    M = glm::translate(M, p.position + offset);
     M = glm::rotate(M, glm::radians(90.0f - p.yaw), glm::vec3(0.0f, 1.0f, 0.0f));
+    M = glm::rotate(M, glm::radians(lean), glm::vec3(0.0f, 0.0f, 1.0f));   // lean around the facing axis
     M = glm::scale(M, glm::vec3(PLAYER_SCALE));
     sh.setMat4("model", M);
     p.model->Draw(sh);

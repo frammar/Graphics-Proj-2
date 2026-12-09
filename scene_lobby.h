@@ -83,11 +83,15 @@ void buildLobby(Scene& s)
     s.minX = -5.7f;  s.maxX = 5.7f;
     s.minZ = -4.3f;  s.maxZ = 4.3f;
 
-    // lights: four ceiling lamps spread over the room, and a spotlight shining down on the desk
-    // (rough positions; M2 tunes the colors and brightness in lights.h)
+    // lights: the power is out, so the only light comes from the crashed screens (blue glow, color
+    // and reach in lights.h), plus a spotlight shining down on the desk.
+    // Each light sits a little in front of its screen, so it lights what the screen faces.
     s.pointLightPositions = {
-        glm::vec3(-3.0f, 2.3f, -2.3f), glm::vec3(-3.0f, 2.3f, 2.3f),
-        glm::vec3( 3.0f, 2.3f, -2.3f), glm::vec3( 3.0f, 2.3f, 2.3f)
+        glm::vec3( 5.46f, 1.54f, 0.55f),   // TV on the +X wall (screen faces -X)
+        glm::vec3(-5.50f, 1.54f, 0.55f),   // TV on the -X wall (screen faces +X)
+        glm::vec3(-2.31f, 1.38f, 1.78f),   // desk monitor, left
+        glm::vec3( 0.14f, 1.38f, 0.58f),   // desk monitor, middle
+        glm::vec3( 1.91f, 1.37f, 1.63f)    // desk monitor, right
     };
     s.spotLightPosition  = glm::vec3(-0.14f, 2.4f, 0.6f);
     s.spotLightDirection = glm::vec3(0.0f, -1.0f, 0.0f);
