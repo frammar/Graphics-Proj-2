@@ -102,6 +102,8 @@ void resetObject(Scene& sc, Interactable& it)
     }
     o.scale = it.startScale;
     o.color = it.startColor;
+    if (it.partner >= 0)
+        sc.objects[it.partner].rotation = it.partnerStart;
     if (it.flashObject >= 0)
     {
         sc.objects[it.flashObject].visible = false;
@@ -119,6 +121,8 @@ void startInteraction(Scene& sc, int index, const Player& p)
     it.startRotation = o.rotation;
     it.startScale = o.scale;
     it.startColor = o.color;
+    if (it.partner >= 0)
+        it.partnerStart = sc.objects[it.partner].rotation;
     it.active = true;
     it.timer = 0.0f;
     eventLightStrength = 0.0f;   // an attract glow (e.g. the note's) would otherwise stay on, right in the camera
@@ -425,7 +429,12 @@ void updateInteraction(Scene& sc, float dt)
         }
         else if (it.animation == ANIM_ROTATE)
         {
-            o.rotation = it.startRotation + it.amount * ease(a, 0.0f, 1.0f);
+            float r = ease(a, 0.0f, 1.0f);
+            if (it.swing)
+                r = glm::min(1.0f, SWING_HOLD * wave);   // open, stay open a moment, close
+            o.rotation = it.startRotation + it.amount * r;
+            if (it.partner >= 0)
+                sc.objects[it.partner].rotation = it.partnerStart + it.partnerAmount * r;
             if (it.knockRange > 0.0f)
                 o.position = glm::mix(it.startPosition, it.uprightPosition, ease(a, 0.0f, 1.0f));
         }
@@ -453,6 +462,8 @@ void updateInteraction(Scene& sc, float dt)
 
 // Things that happen without E: attract glitches (e.g. the TV) and knock-over objects (e.g. the wet
 // floor sign falling when the player walks past). Call every frame, after updateInteraction.
+float blackoutTime = -1.0f;   // seconds into the surgery blackout (-1 = not started), blackout.h
+
 void updateAutomatic(Scene& sc, const Player& p, float dt)
 {
     spotLevel = 1.0f;   // a scene without a dead surgical lamp has its spotlight on
@@ -461,7 +472,8 @@ void updateAutomatic(Scene& sc, const Player& p, float dt)
     {
         bool ready = it.needs < 0 || sc.interactables[it.needs].used;
         float glow = 0.0f;
-        if (it.attract && !it.used && !it.active && ready && inter.active < 0 && sc.objects[it.objectIndex].visible)
+        bool held = it.blackout && blackoutTime < BLACKOUT_LAMP_AT;   // waits for the blackout to reach it
+        if (it.attract && !it.used && !it.active && ready && !held && inter.active < 0 && sc.objects[it.objectIndex].visible)
         {
             // every attractPeriod seconds: two quick blinks of the object and its glow (or one slow
             // swell, for attractPulse), with the sound

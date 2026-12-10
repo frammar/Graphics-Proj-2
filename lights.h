@@ -28,6 +28,9 @@ glm::vec3 spotDirOffset = glm::vec3(0.0f);                 // added to the spot 
 float lampFlicker[MAX_POINT_LIGHTS];                       // each lamp flickers on its own (1 = steady, set in initHorror)
 float lightning = 0.0f;                                    // 0..1, a flash of the moonlight
 float flashFlicker = 1.0f;                                 // multiplies the flashlight (horror: flickers, dies)
+float roomPower = 1.0f;                                    // 0..1: the room's lamps and glows (0 = blackout, blackout.h)
+float flashPower = 1.0f;                                   // 0..1: the flashlight's battery in the blackout
+bool flashDead = false;                                    // true: F does nothing (the flashlight died in the blackout)
 
 // screen effects (setScreenEffects); horror.h makes them stronger. Base values: config.h, section 10
 float vignetteStrength = BASE_VIGNETTE;                    // 0 = none, 1 = edges fully dark
@@ -72,7 +75,7 @@ void setLights(Shader& s, const Scene& sc, int sceneIndex, glm::vec3 viewPos, gl
     // point lights: the room's lamps, at the positions the scene file gives
     // the lamps' color: base color, horror color shift, key brightness, on/off
     // (each lamp's own flicker is multiplied in the loop below)
-    glm::vec3 base = sceneLampColors[sceneIndex] * colorShift * lightLevel;
+    glm::vec3 base = sceneLampColors[sceneIndex] * colorShift * lightLevel * roomPower;
     if (!lampsOn)
         base = glm::vec3(0.0f);
 
@@ -126,7 +129,7 @@ void setFlashlight(Shader& s, glm::vec3 camPos, glm::vec3 camFront)
 {
     // a warm white torch beam; off when switched off with F, and in the overview views
     // (there the camera is outside the room, so a beam from it would look wrong)
-    glm::vec3 beam = FLASH_COLOR * FLASH_STRENGTH * flashFlicker;
+    glm::vec3 beam = FLASH_COLOR * FLASH_STRENGTH * flashFlicker * flashPower;
     if (!flashlightOn || overviewView)
         beam = glm::vec3(0.0f);
 
