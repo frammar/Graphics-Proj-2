@@ -54,6 +54,7 @@ void buildSurgery(Scene& s)
     Model* broken   = new Model("models/surgery/broken_jar/broken_jar.obj");
     Model* zombie   = new Model("models/player/zombie_cop/zombie_cop.obj");
     Model* ceiling  = new Model("models/surgery/surgery_ceiling/surgery_ceiling.obj");
+    Model* panel    = new Model("models/surgery/electrical_panel/electrical_panel.obj");
 
     // place them: model, position, rotation (degrees), scale
     // the room is stretched taller (7.0 on y) so the surgical machine fits under the ceiling
@@ -104,7 +105,7 @@ void buildSurgery(Scene& s)
     s.objects.push_back({ flatline, glm::vec3( 0.65f, 0.09f,  -5.1f),  glm::vec3(0.0f, 180.0f, 0.0f), glm::vec3(0.02f), glm::vec3(1.0f), false }); // 20
 
     // left where the wheelchair stood once it is pushed back (label toward the room)
-    s.objects.push_back({ wrist,    glm::vec3( 0.6f,  0.015f, -1.4f),  glm::vec3(0.0f),               glm::vec3(2.2f),  glm::vec3(1.0f), false }); // 21
+    s.objects.push_back({ wrist,    glm::vec3( 1.6f,  0.015f, -1.2f),  glm::vec3(0.0f),               glm::vec3(2.2f),  glm::vec3(1.0f), false }); // 21
     // where the jar lands when it falls off the cabinet
     s.objects.push_back({ broken,   glm::vec3( 1.75f, 0.0f,    4.75f), glm::vec3(0.0f, 30.0f, 0.0f),  glm::vec3(1.0f),  glm::vec3(1.0f), false }); // 22
     // the ending: placed where the player stands when it happens
@@ -115,6 +116,9 @@ void buildSurgery(Scene& s)
     // the glass cabinet's two doors (18 is the cabinet without them); each model's origin is its hinge
     s.objects.push_back({ glassL,   glm::vec3(-4.118f, 0.0f, -1.816f), glm::vec3(0.0f), glm::vec3(1.0f) }); // 25
     s.objects.push_back({ glassR,   glm::vec3(-4.118f, 0.0f, -0.584f), glm::vec3(0.0f), glm::vec3(1.0f) }); // 26
+    // the electrical panel on the left wall (cut out of the room model, so it is placed like the room)
+    s.objects.push_back({ panel,    glm::vec3(0.0f),                    glm::vec3(0.0f),               glm::vec3(5.7f, 7.0f, 5.7f) }); // 27
+    s.objects.back().ownPower = true;   // its faint glow shows where it is in the blackout
 
     // walking bounds, lights and start points: config.h, section 7
     s.minX = SURGERY_MIN_X;  s.maxX = SURGERY_MAX_X;
@@ -145,12 +149,15 @@ void buildSurgery(Scene& s)
     doorI.sound = "sounds/door_open.wav";
     s.interactables.push_back(doorI);
 
-    // Interactable indices: 0 door, 1 lamp, 2 monitor, 3 wheelchair rolls out, 4 wheelchair, 5 wristband,
-    // 6 tray rolls across the door, 7 jar (falls on E), 8 specimen spills, 9 specimen (the end),
-    // 10 wheelchair (again, after it was pushed back), 11 glass cabinet doors
+    // Interactable indices: 0 door, 1 lamp, 2 monitor, 3 wheelchair, 4 wristband, 5 tray rolls across the
+    // door, 6 jar (falls on E), 7 specimen spills, 8 specimen (the end), 9 glass cabinet doors,
+    // 10 electrical panel, 11 wheelchair rolls at the player, 12 wheelchair pushed back.
+    // Always available (no story step needed, and each resets): lamp, monitor, wheelchair, glass cabinet,
+    // panel. The story: monitor -> the wheelchair rolls at the player -> pushing it back uncovers the
+    // wristband -> wristband (blackout) -> panel (power back) -> jar -> specimen.
 
-    // surgical lamp (rotation): flickers and buzzes once the wristband is read; spins two full turns,
-    // and after that the specimen jar glows
+    // surgical lamp (rotation): E spins it two full turns (its light on while it spins), then it goes
+    // back to how it was. It flickers and buzzes in the blackout, until the panel brings the power back.
     Interactable lampI;
     lampI.objectIndex = 2;
     lampI.range = 2.6f;
@@ -160,14 +167,13 @@ void buildSurgery(Scene& s)
     lampI.animation = ANIM_ROTATE;
     lampI.duration = 4.0f;
     lampI.amount = glm::vec3(0.0f, 720.0f, 0.0f);
-    lampI.sound = "sounds/lamp.wav";
-    lampI.needs = 5;                    // after reading the wristband
+    lampI.sound = "sounds/lamp_spin.wav";
     lampI.attract = true;
     lampI.attractPeriod = 1.3f;
     lampI.attractColor = glm::vec3(1.0f, 0.95f, 0.8f);
     lampI.attractSound = "sounds/lamp_buzz.wav";
-    lampI.attractSpot = true;           // the room's operating light is dead until now; it sputters with the buzz
-    lampI.blackout = true;              // reading the wristband kills the power; only this lamp still flickers
+    lampI.attractSpot = true;           // the room's operating light is dead in the blackout; it sputters with the buzz
+    lampI.attractStrength = 0.0f;       // its sputter is its own spotlight; the room's one glow light is the panel's
     s.interactables.push_back(lampI);
 
     // heart monitor (color): beats green by itself when you come in (the first thing to check);
@@ -187,37 +193,22 @@ void buildSurgery(Scene& s)
     monitorI.attract = true;            // a heartbeat: two quick green pulses every second
     monitorI.attractPeriod = 1.0f;
     monitorI.attractColor = glm::vec3(0.2f, 1.0f, 0.35f);
-    monitorI.attractSound = "sounds/heartbeat.wav";
+    monitorI.attractSound = "sounds/monitor_beat.wav";   // heartbeat and the monitor's beep
     monitorI.attractStrength = 1.6f;    // a strong green pulse on the wall and floor around it
     monitorI.attractLight = glm::vec3(0.65f, 1.3f, -4.7f);   // just in front of the screen
     s.interactables.push_back(monitorI);
 
-    // once the patient flatlines, the wheelchair rolls on its own from the +X wall straight at the
-    // opening in the curtains (x -1.2..-0.4), stopping just beside it. It waits until the player is out of the curtains and looking its way, so it's seen moving.
-    Interactable wheelRollI;
-    wheelRollI.objectIndex = 7;
-    wheelRollI.automatic = true;
-    wheelRollI.needs = 2;
-    wheelRollI.autoNotIn = glm::vec4(-4.7f, 1.4f, -5.6f, -2.0f);   // the curtained operating corner
-    wheelRollI.autoSeeAngle = 40.0f;
-    wheelRollI.autoMove = glm::vec3(-2.8f, 0.0f, -0.8f);  // from (3.4, -0.6) to (0.6, -1.4): at the curtain opening
-    wheelRollI.autoTime = 2.8f;
-    wheelRollI.sound = "sounds/wheelchair.wav";
-    s.interactables.push_back(wheelRollI);
-
-    // wheelchair (translation): E pushes it back where it was; the patient's wristband is left on the floor
+    // wheelchair (translation): E rolls it out a little and back (any time it isn't rolled out at you)
     Interactable wheelI;
     wheelI.objectIndex = 7;
-    wheelI.range = 2.8f;
+    wheelI.range = 2.4f;
     wheelI.viewAngle = 30.0f;
-    wheelI.cameraPosition = glm::vec3(-0.6f, 1.7f, 1.4f);
-    wheelI.cameraTarget = glm::vec3(1.7f, 0.4f, -1.0f);   // between where it is and where it goes back to
+    wheelI.cameraPosition = glm::vec3(1.6f, 1.6f, 0.9f);
+    wheelI.cameraTarget = glm::vec3(3.1f, 0.5f, -0.6f);
     wheelI.animation = ANIM_TRANSLATE;
-    wheelI.duration = 2.5f;
-    wheelI.amount = glm::vec3(2.8f, 0.0f, 0.8f);    // back the way it came
-    wheelI.stays = true;
-    wheelI.needs = 3;
-    wheelI.revealObject = 21;
+    wheelI.duration = 2.4f;
+    wheelI.amount = glm::vec3(-0.7f, 0.0f, -0.2f);    // out toward the room, and back
+    wheelI.yieldsTo = 12;               // once it has rolled at the player, E pushes it back instead
     wheelI.sound = "sounds/wheelchair.wav";
     s.interactables.push_back(wheelI);
 
@@ -229,13 +220,12 @@ void buildSurgery(Scene& s)
     wristI.viewAngle = 45.0f;
     wristI.moveOnE = true;
     wristI.isPickup = true;
-    wristI.autoMove = glm::vec3(0.0f, 0.93f, 0.3f);    // up to (0.6, 0.945, -1.1)
+    wristI.autoMove = glm::vec3(0.0f, 0.93f, 0.3f);    // up to (1.6, 0.945, -0.9)
     wristI.autoTurn = glm::vec3(-15.0f, 0.0f, 0.0f);   // label (on the band's +z side) tips up to the camera
     wristI.autoTime = 1.0f;
     wristI.duration = 3.5f;
-    wristI.cameraPosition = glm::vec3(0.6f, 1.01f, -0.84f);
-    wristI.cameraTarget = glm::vec3(0.6f, 0.96f, -1.03f);   // where the label ends up
-    wristI.needs = 4;
+    wristI.cameraPosition = glm::vec3(1.6f, 1.01f, -0.64f);
+    wristI.cameraTarget = glm::vec3(1.6f, 0.96f, -0.83f);   // where the label ends up
     wristI.sound = "sounds/paper.wav";
     s.interactables.push_back(wristI);
 
@@ -244,12 +234,13 @@ void buildSurgery(Scene& s)
     Interactable trayI;
     trayI.objectIndex = 12;
     trayI.automatic = true;
-    trayI.needs = 1;
+    trayI.needs = 10;                   // after the power is back
     trayI.autoRange = 2.2f;
     trayI.autoMove = glm::vec3(-2.35f, 0.0f, 2.0f);   // from (2.35, 3.2) to (0, 5.2), in front of the doorway
     trayI.autoTurn = glm::vec3(0.0f, -90.0f, 0.0f);   // long side across the door
-    trayI.autoTime = 1.3f;
-    trayI.sound = "sounds/tray_crash.wav";
+    trayI.autoTime = 1.5f;
+    trayI.sound = "sounds/tray_roll.wav";         // its wheels rattle across the floor...
+    trayI.endSound = "sounds/tray_crash.wav";     // ...and it slams against the door frame
     s.interactables.push_back(trayI);
 
     // specimen jar (E): glows green after the lamp; E tips it off the cabinet and it shatters on the floor
@@ -259,7 +250,7 @@ void buildSurgery(Scene& s)
     jarI.range = 2.2f;
     jarI.viewAngle = 35.0f;
     jarI.duration = 2.6f;               // fall (0.45 s), then the specimen spills out (0.8 s), then a moment to look
-    jarI.needs = 1;
+    jarI.needs = 10;                    // glows once the power is back
     jarI.autoMove = glm::vec3(0.0f, -1.047f, -0.45f);
     jarI.autoTurn = glm::vec3(-70.0f, 0.0f, 0.0f);   // tips toward the player
     jarI.autoTime = 0.45f;
@@ -271,8 +262,9 @@ void buildSurgery(Scene& s)
     jarI.cameraPosition = glm::vec3(1.75f, 1.3f, 2.8f);   // far enough back to see the cabinet top and the floor
     jarI.cameraTarget = glm::vec3(1.75f, 0.75f, 4.7f);
     jarI.attract = true;
-    jarI.attractPeriod = 2.0f;
+    jarI.attractPeriod = 3.0f;          // long enough for one breath
     jarI.attractColor = glm::vec3(0.3f, 1.0f, 0.2f);
+    jarI.attractSound = "sounds/specimen_breath.wav";   // the specimen breathes, low and deep, with each glow
     jarI.attractPulse = true;           // a sickly green glow swelling and fading around the jar
     jarI.attractStrength = 2.5f;
     jarI.attractLight = glm::vec3(1.75f, 1.25f, 4.75f);   // just in front of the jar
@@ -283,8 +275,8 @@ void buildSurgery(Scene& s)
     Interactable spillI;
     spillI.objectIndex = 14;
     spillI.automatic = true;
-    spillI.needs = 7;
-    spillI.autoMove = glm::vec3(0.0f, 0.075f, -0.2f);   // lying on its back its body is 7.5 cm thick, so lift it out of the floor
+    spillI.needs = 6;
+    spillI.autoMove = glm::vec3(0.0f, 0.075f + SURGERY_FLOOR_Y, -0.2f);   // its tentacles reach 7.5 cm below its origin: rest them on the tiles
     spillI.autoTurn = glm::vec3(160.0f, 0.0f, 0.0f);    // from lying (-70, as the jar fell) to 90: head away, tentacles toward the player
     spillI.autoTime = 0.8f;
     s.interactables.push_back(spillI);
@@ -299,26 +291,13 @@ void buildSurgery(Scene& s)
     specimenI.animation = ANIM_SCALE;
     specimenI.duration = 2.6f;
     specimenI.amount = glm::vec3(1.35f);
+    specimenI.scaleOnFloor = true;      // its tentacles touch the floor: grow up from it, not into it
     specimenI.repeats = 2;
-    specimenI.needs = 8;
+    specimenI.needs = 7;
     specimenI.gameOver = true;
     specimenI.revealObject = 23;        // the zombie
     specimenI.sound = "sounds/specimen.wav";
     s.interactables.push_back(specimenI);
-
-    // wheelchair again (translation): once it is back in its place, E rolls it forward a little and back
-    Interactable wheelAgainI;
-    wheelAgainI.objectIndex = 7;
-    wheelAgainI.range = 2.4f;
-    wheelAgainI.viewAngle = 30.0f;
-    wheelAgainI.cameraPosition = glm::vec3(1.6f, 1.6f, 0.9f);
-    wheelAgainI.cameraTarget = glm::vec3(3.1f, 0.5f, -0.6f);
-    wheelAgainI.animation = ANIM_TRANSLATE;
-    wheelAgainI.duration = 2.4f;
-    wheelAgainI.amount = glm::vec3(-0.7f, 0.0f, -0.2f);   // out the way it rolled before, and back
-    wheelAgainI.needs = 4;              // after it was pushed back
-    wheelAgainI.sound = "sounds/wheelchair.wav";
-    s.interactables.push_back(wheelAgainI);
 
     // glass cabinet (rotation): both doors swing open on their hinges, stay open a moment and close
     Interactable cabinetI;
@@ -335,4 +314,57 @@ void buildSurgery(Scene& s)
     cabinetI.partnerAmount = glm::vec3(0.0f, 100.0f, 0.0f);
     cabinetI.sound = "sounds/cabinet_creak.wav";
     s.interactables.push_back(cabinetI);
+
+    // electrical panel (color): E flicks the breaker: the room's lights go off and flicker back on.
+    // Reading the wristband kills the power (blackout.h); then E brings it back for good.
+    Interactable panelI;
+    panelI.objectIndex = 27;
+    panelI.range = 1.8f;
+    panelI.viewAngle = 35.0f;
+    panelI.cameraPosition = glm::vec3(-3.3f, 1.6f, 0.0f);
+    panelI.cameraTarget = glm::vec3(-4.62f, 1.6f, 0.0f);   // the middle of the panel
+    panelI.animation = ANIM_COLOR;
+    panelI.duration = 2.0f;
+    panelI.amount = glm::vec3(0.25f);   // goes dark with the room while the power is off, then lights up again
+    panelI.sound = "sounds/panel_switch.wav";
+    panelI.storyNeeds = 4;              // the blackout comes after reading the wristband
+    panelI.blackout = true;
+    panelI.attract = true;              // a soft amber glow swells over it (like the notes), so the player knows where to go
+    panelI.attractPulse = true;
+    panelI.attractPeriod = 2.0f;
+    panelI.attractColor = glm::vec3(1.0f, 0.6f, 0.2f);
+    panelI.attractStrength = 2.0f;
+    panelI.attractLight = glm::vec3(-4.3f, 1.6f, 0.0f);   // just in front of the panel
+    s.interactables.push_back(panelI);
+
+    // once the patient flatlines, the wheelchair rolls on its own from the +X wall toward the player,
+    // stopping in the open. It waits until the player is out of the curtains and looking its way.
+    Interactable wheelRollI;
+    wheelRollI.objectIndex = 7;
+    wheelRollI.automatic = true;
+    wheelRollI.needs = 2;
+    wheelRollI.autoNotIn = glm::vec4(-4.7f, 1.4f, -5.6f, -2.0f);   // the curtained operating corner
+    wheelRollI.autoSeeAngle = 40.0f;
+    wheelRollI.autoMove = glm::vec3(-1.8f, 0.0f, -0.5f);  // from (3.4, -0.6) to (1.6, -1.1)
+    wheelRollI.autoTime = 2.0f;
+    wheelRollI.sound = "sounds/wheelchair.wav";
+    s.interactables.push_back(wheelRollI);
+
+    // wheelchair pushed back (translation): E pushes it back to its place; the patient's wristband
+    // was under it, left on the floor
+    Interactable wheelBackI;
+    wheelBackI.objectIndex = 7;
+    wheelBackI.range = 2.8f;
+    wheelBackI.viewAngle = 35.0f;
+    wheelBackI.cameraPosition = glm::vec3(0.4f, 1.7f, 0.6f);
+    wheelBackI.cameraTarget = glm::vec3(1.9f, 0.4f, -1.0f);    // the chair, rolled out
+    wheelBackI.animation = ANIM_TRANSLATE;
+    wheelBackI.duration = 2.6f;         // time to look down at the wristband once the chair is off it
+    wheelBackI.amount = glm::vec3(1.8f, 0.0f, 0.5f);    // back the way it came
+    wheelBackI.stays = true;
+    wheelBackI.needs = 11;
+    wheelBackI.revealObject = 21;
+    wheelBackI.revealLook = glm::vec3(1.6f, 0.02f, -1.2f);   // the camera looks down at the wristband
+    wheelBackI.sound = "sounds/wheelchair.wav";
+    s.interactables.push_back(wheelBackI);
 }

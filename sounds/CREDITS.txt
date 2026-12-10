@@ -1,0 +1,51 @@
+Sound effects - from freesound.org, all CC0 (public domain, no attribution required; listed anyway).
+Each was trimmed, converted to mono 44.1 kHz 16-bit WAV and set to a matching loudness.
+
+paper.wav                  "Paper Rustle" by BenjaminNelan - https://freesound.org/people/BenjaminNelan/sounds/353125/
+drawer.wav                 "Open Drawer 24 Bits 48 Khz" by JGarc - https://freesound.org/people/JGarc/sounds/346251/
+sign_fall.wav              "hollow plastic box, dropped" by Lemato - https://freesound.org/people/Lemato/sounds/697092/
+sign_up.wav                "Satisfying Plastic Handle Unlock" by LordForklift - https://freesound.org/people/LordForklift/sounds/448393/
+monitor_beat.wav           "Heartbeat.wav" by Jeffreys2 - https://freesound.org/people/Jeffreys2/sounds/333483/
+wheelchair.wav             "Chair wheels" by georgesavic - https://freesound.org/people/georgesavic/sounds/593454/
+power_down.wav             "Power Down" by noirenex - https://freesound.org/people/noirenex/sounds/159399/
+tray_crash.wav             "metal crash 2.wav" by AuDRoger - https://freesound.org/people/AuDRoger/sounds/471192/
+tray_roll.wav              "HOSPITAL DRIP TROLLEY.wav" by hja - https://freesound.org/people/hja/sounds/67285/
+glass_break.wav            "Breaking Glass Stereo" by GN2013 - https://freesound.org/people/GN2013/sounds/199906/
+cabinet_creak.wav          "HINGE-SQUEAK.wav" by newagesoup - https://freesound.org/people/newagesoup/sounds/351407/
+horror_on.wav              "Stingers and Stabs 001.wav" by OverlookHotelRecords - https://freesound.org/people/OverlookHotelRecords/sounds/271945/
+tv_static.wav, tv_blip.wav "Sound interference" by Breviceps - https://freesound.org/people/Breviceps/sounds/445105/
+vending.wav                "machine click rattle sound effect" by Garuda1982 - https://freesound.org/people/Garuda1982/sounds/528138/
+key_drop.wav               "Dropping keys on the floor" by davidkyoku - https://freesound.org/people/davidkyoku/sounds/152898/
+key_pickup.wav             "Keys jingling" by Lightnessko - https://freesound.org/people/Lightnessko/sounds/390324/
+door_locked.wav            "Door Locked 02" by pp87 - https://freesound.org/people/pp87/sounds/341302/
+door_unlock.wav            "Unlocking Door with Key.wav" by baidonovan - https://freesound.org/people/baidonovan/sounds/187341/
+door_open.wav              "Door Opening Creaking" by dleverett - https://freesound.org/people/dleverett/sounds/710510/
+flashlight_die.wav         "Power Failure Electrical Buzz" by Qvantor - https://freesound.org/people/Qvantor/sounds/881752/
+flashlight_click.wav       "Flashlight Switch Click" by Ralph0o7 - https://freesound.org/people/Ralph0o7/sounds/690300/
+power_up.wav               "gen_on.wav" by simplen00b - https://freesound.org/people/simplen00b/sounds/182327/
+lamp_buzz.wav              "light hum" by seth-m - https://freesound.org/people/seth-m/sounds/269721/
+lights_on.wav              "Fluorescent Light Flicker On" by Qvantor - https://freesound.org/people/Qvantor/sounds/881763/
+specimen.wav               "ZombieEatingFlesh.wav" by Sclolex - https://freesound.org/people/Sclolex/sounds/236331/
+horror_creak.wav           "HouseCreakingWithWind-Loop-0001.wav" by Kragnour - https://freesound.org/people/Kragnour/sounds/473862/
+footstep1-4.wav            "Footsteps - Stone, Rock, Concrete, Cement" by SecureSubset - https://freesound.org/people/SecureSubset/sounds/813622/
+amb_lobby.wav              "room tone laundry room creepy ambient hum" by kyles - https://freesound.org/people/kyles/sounds/453549/
+amb_surgery.wav            "X-Ray Room Ambience, low rumble" by Kate_is_yellow - https://freesound.org/people/Kate_is_yellow/sounds/708208/
+panel_switch.wav           "Kill Switch (Large Breaker Switch)" by EchoCinematics - https://freesound.org/people/EchoCinematics/sounds/131599/
+lamp_spin.wav              "Moaning Chair.aif" by Housed1J - https://freesound.org/people/Housed1J/sounds/175410/
+specimen_breath.wav        "Creepy Breath" by Tommi3426 - https://freesound.org/people/Tommi3426/sounds/353147/
+zombie_roar.wav            "Zombie Demon Scream" by Wakerone - https://freesound.org/people/Wakerone/sounds/435651/
+move_machine.wav           "Metal Creak 3.wav" by ingudios - https://freesound.org/people/ingudios/sounds/119467/
+move_curtain.wav           "Blanket Movement 6" by OwlStorm - https://freesound.org/people/OwlStorm/sounds/320144/
+move_board.wav             "Wood Creak Single V10" by Rudmer_Rotteveel - https://freesound.org/people/Rudmer_Rotteveel/sounds/506665/
+move_plant.wav             "Rusle of leaves" by Magnesus - https://freesound.org/people/Magnesus/sounds/729439/
+player_hurt.wav            "Wounded man scream" by joseppujol - https://freesound.org/people/joseppujol/sounds/221544/
+move_roll.wav              "Chair wheels" by georgesavic - https://freesound.org/people/georgesavic/sounds/593454/
+gameover.wav               "Drone Horror Music 03" by Magmi.Soundtracks - https://freesound.org/people/Magmi.Soundtracks/sounds/465858/
+gameover.wav               "Dark Thriller Horror Atmo Scary Eerie Voice Drone" by szegvari - https://freesound.org/people/szegvari/sounds/633956/
+
+footstep1-4.wav            four single steps cut out of the one recording above
+specimen_breath.wav        slowed down to 72% to make it deeper
+lamp_spin.wav              the creak above slowed to 72% (same pitch), played once per turn
+monitor_beat.wav           the heartbeat above with a generated 880 Hz monitor beep on top
+gameover.wav               the voice drone and the horror drone above, mixed into one 40 s loop
+monitor.wav                generated (a 1 kHz flatline tone), no source
