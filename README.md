@@ -7,6 +7,8 @@ Theme: an abandoned, survival-horror hospital (two scenes).
 Open `Template.sln` in Visual Studio, choose **Debug | x64**, build and run.
 Includes, libraries (GLFW, Assimp) and GLM are in `include/`, `External/include/` and `lib/`.
 The Assimp DLL is copied next to the exe automatically after each build.
+Sound uses miniaudio (`include/miniaudio.h`, one open-source header, public domain / MIT-0) in place of
+the irrKlang library from LearnOpenGL's Audio chapter, which can no longer be downloaded. Sound files go in `sounds/`.
 
 ## Layout
 - `main.cpp`: window, main loop, input, scene switching
