@@ -104,7 +104,11 @@ void buildLobby(Scene& s)
     //   TV (glitches on its own until used, to draw the player to it first) -> surgery door (locked;
     //   it rattles any time) -> desk note -> vending machine
     //   -> torn note -> file cabinet drawer -> key -> surgery door opens.
-    // Interactable indices: 0 note, 1 vending machine, 2 torn note, 3 key, 4 drawer, 5 TV, 6 sign, 7 door
+    // Interactable indices: 0 note, 1 vending machine, 2 torn note, 3 key, 4 drawer, 5 TV, 6 sign, 7 door,
+    // 8 plant.
+    // Always available (each resets): note, vending machine, drawer, TV, door (rattles while locked), plant.
+    // Their story parts wait for the step before (storyNeeds): the note only glows after the door was
+    // tried, the vending machine and the drawer only drop their item in the story's order.
     // Each one: which object, range, view angle, camera spot, what the camera looks at,
     // animation, how long it plays, and how much it changes.
     // cameraTarget is the middle of the object: range and view angle are measured to it.
@@ -120,7 +124,7 @@ void buildLobby(Scene& s)
     noteI.duration = 3.0f;
     noteI.amount = glm::vec3(0.0f, 0.04f, 0.0f);
     noteI.sound = "sounds/paper.wav";
-    noteI.needs = 7;                    // after trying the locked surgery door
+    noteI.storyNeeds = 7;               // it calls the player after they tried the locked surgery door
     noteI.attract = true;               // then a soft warm glow swells over it, so it isn't missed on the counter
     noteI.attractPulse = true;
     noteI.attractPeriod = 2.0f;
@@ -144,7 +148,7 @@ void buildLobby(Scene& s)
     vendI.revealDropFrom = glm::vec3(-4.95f, 0.35f, -2.75f);   // drops out of the slot at the bottom...
     vendI.revealLook = glm::vec3(-4.7f, 0.05f, -2.65f);        // ...and the camera looks down at it
     vendI.sound = "sounds/vending.wav";
-    vendI.needs = 0;                    // after reading the desk note
+    vendI.storyNeeds = 0;               // the torn note only falls out after reading the desk note
     s.interactables.push_back(vendI);
 
     // torn note (translation): "first cabinet drawer"; the camera bends down to read it, the scrap lifts a little
@@ -201,7 +205,8 @@ void buildLobby(Scene& s)
     drawerI.revealDropFrom = glm::vec3(5.2f, 1.05f, -1.5f);   // out of the open drawer...
     drawerI.revealLook = glm::vec3(5.0f, 0.05f, -1.5f);       // ...and the camera looks down at it
     drawerI.sound = "sounds/drawer.wav";
-    drawerI.needs = 2;                  // after reading the torn note
+    drawerI.revealSound = "sounds/key_drop.wav";
+    drawerI.storyNeeds = 2;             // the key only drops out after reading the torn note
     s.interactables.push_back(drawerI);
 
     // TV on the +X wall (color): both TVs show a crashed "Critical error" screen; on E the picture
@@ -219,11 +224,11 @@ void buildLobby(Scene& s)
     tvI.repeats = 2;
     tvI.flashObject = 17;               // "Go to the surgery room!"
     tvI.flashColor = glm::vec3(0.2f, 0.8f, 1.0f);
-    tvI.sound = "sounds/tv_static.wav";
+    tvI.flashSound = "sounds/tv_static.wav";   // each time the picture switches
     tvI.attract = true;                 // until it is used, the prompt glitches through by itself every 4 s
     tvI.attractObject = 17;             // the "Go to the surgery room!" picture
     tvI.attractColor = tvI.flashColor;
-    tvI.attractSound = tvI.sound;
+    tvI.attractSound = "sounds/tv_blip.wav";
     s.interactables.push_back(tvI);
 
     // wet floor sign (rotation): it falls over on its own when the player walks past (no E needed);
@@ -258,4 +263,18 @@ void buildLobby(Scene& s)
     doorI.targetScene = 1;              // goes to the surgery room
     doorI.sound = "sounds/door_open.wav";
     s.interactables.push_back(doorI);
+
+    // dead plant (scaling): it swells twice as if it were breathing, then settles back
+    Interactable plantI;
+    plantI.objectIndex = 10;
+    plantI.range = 2.0f;
+    plantI.viewAngle = 35.0f;
+    plantI.cameraPosition = glm::vec3(-3.8f, 1.4f, -3.9f);
+    plantI.cameraTarget = glm::vec3(-5.3f, 0.6f, -3.75f);
+    plantI.animation = ANIM_SCALE;
+    plantI.duration = 3.0f;
+    plantI.amount = glm::vec3(1.2f);
+    plantI.repeats = 2;
+    plantI.sound = "sounds/move_plant.wav";
+    s.interactables.push_back(plantI);
 }

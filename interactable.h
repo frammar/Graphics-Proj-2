@@ -45,11 +45,20 @@ struct Interactable
     // with the event light glowing flashColor in front of it (e.g. the heart monitor's red flatline)
     int flashObject = -1;
     glm::vec3 flashColor = glm::vec3(1.0f, 0.1f, 0.1f);
+    const char* flashSound = nullptr;  // played each time the flash object appears
 
     // order: this only reacts to E after another interactable (its index in Scene::interactables) has been
     // used once, so the player follows the story's steps
     int needs = -1;               // -1 = always available
     bool used = false;            // set the first time this interaction finishes
+
+    // story step: E always works (the object moves and resets), but what it does for the story (dropping
+    // its item, glowing to call the player, counting as done) waits until interactable storyNeeds is done
+    int storyNeeds = -1;          // -1 = no story step to wait for
+    bool storyDone = false;       // used once with its story step ready; `needs` and `storyNeeds` wait for this
+    const char* endSound = nullptr;   // an automatic move: played when it stops (e.g. the tray hitting the door)
+    int yieldsTo = -1;            // another interaction on the same object that goes first while it is waiting
+                                  // (its `needs` done, not used yet): e.g. pushing the rolled-out wheelchair back
 
     // attract: once `needs` is done and until it has been used, it flickers by itself every attractPeriod
     // seconds (two quick blinks of attractObject and a glow of attractColor, with attractSound),
@@ -66,6 +75,8 @@ struct Interactable
     // drop: the first time, revealObject falls from revealDropFrom to its place in the middle of the
     // animation (instead of just appearing at the end), and the camera turns down to revealLook to watch it
     glm::vec3 revealDropFrom = glm::vec3(0.0f);   // 0 = no drop
+    const char* revealSound = nullptr;            // played when it hits the floor
+    bool scaleOnFloor = false;    // ANIM_SCALE: rises as it grows, so its bottom stays on the floor (y = 0)
     glm::vec3 revealLook = glm::vec3(0.0f);
     glm::vec3 revealRest = glm::vec3(0.0f);       // (set by the code) where the revealed object lands
     bool attractSpot = false;     // the scene's spotlight is this object's light: dead until `needs` is done,

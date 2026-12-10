@@ -8,6 +8,7 @@
 #include "scene.h"
 #include "collision.h"
 #include "config.h"
+#include "sound.h"
 
 // The character the user walks around with. The camera follows it in
 // first-person (camera at the eyes) or third-person (behind the shoulder).
@@ -55,7 +56,12 @@ void updateBodyMotion(bool moving, float dt)
 {
     bodyTime += dt;
     if (moving)
+    {
+        float before = walkPhase;
         walkPhase += dt * STEPS_PER_SECOND * TWO_PI;
+        if (floor(walkPhase / (TWO_PI * 0.5f)) != floor(before / (TWO_PI * 0.5f)))
+            playFootstep();   // a foot lands every half cycle
+    }
 
     // glide toward walking (1) or standing (0), WALK_BLEND_SPEED times the gap per second
     float target = moving ? 1.0f : 0.0f;

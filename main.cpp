@@ -90,12 +90,16 @@ void key_callback(GLFWwindow* window, int key, int scancode, int action, int mod
     if (action != GLFW_PRESS) return;
 
     // horror and light keys work at any time, even during an interaction
-    if (key == KEY_HORROR)
+    bool gameEnding = gameOverTime >= 0.0f || (inter.active >= 0 && scenes[curScene].interactables[inter.active].gameOver);
+    if (key == KEY_HORROR && !gameEnding)
         toggleHorror(scenes);
     if (key == KEY_LAMPS)
         lampsOn = !lampsOn;
     if (key == KEY_FLASHLIGHT && !flashDead)
+    {
         flashlightOn = !flashlightOn;
+        playSound(SOUND_FLASH_CLICK);
+    }
     if (key == KEY_DIMMER && lightLevel > LIGHT_LEVEL_MIN)
         lightLevel -= LIGHT_LEVEL_STEP;
     if (key == KEY_BRIGHTER && lightLevel < LIGHT_LEVEL_MAX)
@@ -226,6 +230,7 @@ int main() {
         updateInteraction(scenes[curScene], deltaTime);
         updateAutomatic(scenes[curScene], player, deltaTime);
         updateBlackout(scenes[curScene], deltaTime);
+        updateSoundLoops(curScene, horrorOn, gameOverTime >= 0.0f);
         if (gameOverTime >= 0.0f && !horrorOn)
         {
             toggleHorror(scenes);   // GAME OVER: the horror effects come on at once, no fade-in
@@ -239,7 +244,7 @@ int main() {
         if (inter.switchTo >= 0)
             switchScene(inter.switchTo);
 
-        updateHorror(deltaTime, scenes);   // before the shadow pass, so the swaying lamp's shadows match
+        updateHorror(deltaTime, scenes, curScene);   // before the shadow pass, so the swaying lamp's shadows match
 
         highlighted = -1;
         if (inter.active < 0)

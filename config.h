@@ -257,7 +257,10 @@ const float BLACKOUT_LAMP_AT = 2.8f;      // the surgical lamp starts flickering
 const float BLACKOUT_FLICKER_RATE = 14.0f;   // how many times a second the dying lights jump on/off
 const float BLACKOUT_LAMP_RATE = 9.0f;       // same for the surgical lamp while it calls
 const float BLACKOUT_LAMP_ON = 0.45f;        // share of those jumps the lamp is on (0..1)
-const float BLACKOUT_LAMP_GLOW = 4.0f;       // how bright the glow around the lamp head is on each flash
+const float SURGERY_FLOOR_Y = 0.021f;      // the surgery room's floor tiles are this high (the specimen rests on them)
+const float PANEL_OFF_AT = 0.15f;          // the panel used outside the blackout: seconds into its animation the lights go off...
+const float PANEL_ON_AT = 1.3f;            // ...and come back on (flickering up)
+const float BLACKOUT_PANEL_DELAY = 0.5f;    // seconds after the panel's breaker clunk that the power comes back
 const float BLACKOUT_RESTORE_TIME = 0.8f;    // after the lamp is used: the lights flicker back on this long
 // about 70% strength at the table, 1.8 units below the lamp (LearnOpenGL table, 32 units row)
 const float SPOT_LINEAR = 0.14f;
@@ -506,8 +509,18 @@ const float GAME_OVER_Y = -0.85f, GAME_OVER_H = 0.45f;
 // =====================================================================================
 const char* const SOUND_HORROR_ON     = "sounds/horror_on.wav";
 const char* const SOUND_DOOR_LOCKED   = "sounds/door_locked.wav";
-const char* const SOUND_SPECIMEN_LEAP = "sounds/specimen_leap.wav";
-const char* const SOUND_ZOMBIE_GROAN  = "sounds/zombie_groan.wav";
+const char* const SOUND_PLAYER_HURT   = "sounds/player_hurt.wav";     // the specimen hits the player's face
+const char* const SOUND_ZOMBIE_ROAR   = "sounds/zombie_roar.wav";     // game over: the player has turned
 const char* const SOUND_SIGN_FALL     = "sounds/sign_fall.wav";
 const char* const SOUND_POWER_DOWN    = "sounds/power_down.wav";      // surgery blackout: the room lights die
-const char* const SOUND_FLASH_DIE     = "sounds/flashlight_die.wav";  // then the flashlight sputters out
+const char* const SOUND_FLASH_DIE     = "sounds/flashlight_die.wav";  // then the flashlight loses power
+const char* const SOUND_POWER_UP      = "sounds/power_up.wav";        // the panel is flicked: the power comes back
+const char* const SOUND_LIGHTS_ON     = "sounds/lights_on.wav";       // ...and the room's lights flicker on
+const char* const SOUND_FLASH_CLICK   = "sounds/flashlight_click.wav"; // F turns the flashlight on or off
+const char* const SOUND_DOOR_UNLOCK   = "sounds/door_unlock.wav";     // the key turns in the lock, before the door opens
+const char* const SOUND_FOOTSTEPS[4]  = { "sounds/footstep1.wav", "sounds/footstep2.wav", "sounds/footstep3.wav", "sounds/footstep4.wav" };
+// looping in the background
+const char* const SOUND_AMBIENCE[2]   = { "sounds/amb_lobby.wav", "sounds/amb_surgery.wav" };   // per scene
+const char* const SOUND_HORROR_LOOP   = "sounds/horror_creak.wav";    // objects creaking and squeaking while horror is on
+const char* const SOUND_GAMEOVER_LOOP = "sounds/gameover.wav";        // after GAME OVER: a creepy music box over a horror drone
+const float SOUND_VOLUME = 0.8f;      // master volume of every sound, 0..1

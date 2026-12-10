@@ -1,0 +1,11 @@
+newmtl ElectricSystm
+Ns 250.000000
+Ka 1.000000 1.000000 1.000000
+Ks 0.500000 0.500000 0.500000
+Ke 1.000000 1.000000 1.000000
+Ni 1.500000
+d 1.000000
+illum 2
+map_Kd ElectricSystm_baseColor.jpeg
+map_Bump -bm 1.000000 ElectricSystm_normal.png
+map_Ke ElectricSystm_glow.png
