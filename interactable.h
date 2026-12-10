@@ -70,6 +70,7 @@ struct Interactable
     glm::vec3 revealRest = glm::vec3(0.0f);       // (set by the code) where the revealed object lands
     bool attractSpot = false;     // the scene's spotlight is this object's light: dead until `needs` is done,
                                   // flickers with the blinks while it calls the player, steady once used
+    bool blackout = false;        // once `needs` is done the room's power dies (blackout.h); using this brings it back
 
     // stays: ANIM_TRANSLATE moves once by `amount` and keeps the new position, instead of going out and
     // back; it can only be used once (e.g. pushing the wheelchair back where it belongs)
@@ -86,6 +87,14 @@ struct Interactable
     bool autoFall = false;        // speeds up like something falling, instead of a smooth start and stop
     bool autoHide = false;        // disappears at the end (e.g. the jar shatters)
     int carries = -1;             // another object at the same spot and size that moves along with it
+
+    // swing: ANIM_ROTATE turns out, holds a moment and turns back (a door opening and closing),
+    // instead of turning once. partner: a second object that turns along with it by partnerAmount
+    // (e.g. the other door of a double cabinet, which opens the other way)
+    bool swing = false;
+    int partner = -1;
+    glm::vec3 partnerAmount = glm::vec3(0.0f);
+    glm::vec3 partnerStart = glm::vec3(0.0f);   // (set by the code) the partner's rotation before
     bool moveOnE = false;         // play this move as an E interaction instead (camera on it); `used` is set the
                                   // moment the move ends, so steps that need it start while the camera is still there
     float autoTimer = -1.0f;      // -1 = not started

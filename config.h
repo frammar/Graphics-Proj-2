@@ -246,6 +246,19 @@ float sceneSpotOuter[2] = { 25.0f, 32.0f };
 float sceneSpotStrength[2] = { 1.0f, 1.8f };   // lobby desk lamp, surgical lamp (a strong operating light)
 const float SPOT_DEAD_LEVEL = 0.15f;      // the surgical lamp before it comes on: lenses this bright, no light
 const float SPOT_BLINK_LEVEL = 0.25f;     // between its blinks while it flickers
+
+// the surgery blackout (blackout.h): after the wristband, the power dies and only the surgical lamp calls.
+// Times are seconds from the moment the wristband close-up ends.
+const float SWING_HOLD = 1.6f;            // a swinging door (swing in interactable.h) stays fully open for part of its time; bigger = longer
+const float BLACKOUT_ROOM_DIE = 0.6f;     // the room lights flicker hard and die by here
+const float BLACKOUT_FLASH_DIE = 1.6f;    // then the flashlight stutters and dies by here
+const float BLACKOUT_MESSAGE_AT = 2.4f;   // "Oh no! I need some light."
+const float BLACKOUT_LAMP_AT = 2.8f;      // the surgical lamp starts flickering
+const float BLACKOUT_FLICKER_RATE = 14.0f;   // how many times a second the dying lights jump on/off
+const float BLACKOUT_LAMP_RATE = 9.0f;       // same for the surgical lamp while it calls
+const float BLACKOUT_LAMP_ON = 0.45f;        // share of those jumps the lamp is on (0..1)
+const float BLACKOUT_LAMP_GLOW = 4.0f;       // how bright the glow around the lamp head is on each flash
+const float BLACKOUT_RESTORE_TIME = 0.8f;    // after the lamp is used: the lights flicker back on this long
 // about 70% strength at the table, 1.8 units below the lamp (LearnOpenGL table, 32 units row)
 const float SPOT_LINEAR = 0.14f;
 const float SPOT_QUADRATIC = 0.07f;
@@ -496,3 +509,5 @@ const char* const SOUND_DOOR_LOCKED   = "sounds/door_locked.wav";
 const char* const SOUND_SPECIMEN_LEAP = "sounds/specimen_leap.wav";
 const char* const SOUND_ZOMBIE_GROAN  = "sounds/zombie_groan.wav";
 const char* const SOUND_SIGN_FALL     = "sounds/sign_fall.wav";
+const char* const SOUND_POWER_DOWN    = "sounds/power_down.wav";      // surgery blackout: the room lights die
+const char* const SOUND_FLASH_DIE     = "sounds/flashlight_die.wav";  // then the flashlight sputters out

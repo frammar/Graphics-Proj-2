@@ -19,6 +19,7 @@
 #include "lights.h"
 #include "shadows.h"
 #include "interaction.h"
+#include "blackout.h"
 #include "ui.h"
 
 float deltaTime = 0.0f, last_frame = 0.0f;
@@ -93,7 +94,7 @@ void key_callback(GLFWwindow* window, int key, int scancode, int action, int mod
         toggleHorror(scenes);
     if (key == KEY_LAMPS)
         lampsOn = !lampsOn;
-    if (key == KEY_FLASHLIGHT)
+    if (key == KEY_FLASHLIGHT && !flashDead)
         flashlightOn = !flashlightOn;
     if (key == KEY_DIMMER && lightLevel > LIGHT_LEVEL_MIN)
         lightLevel -= LIGHT_LEVEL_STEP;
@@ -157,6 +158,7 @@ void draw_scene(Scene& sc, Shader& shader)
         // the object you can press E on glows at its edges, pulsing slowly
         shader.setFloat("highlight", i == highlighted ? HIGHLIGHT_PULSE_MIN + HIGHLIGHT_PULSE_AMOUNT * sin((float)glfwGetTime() * HIGHLIGHT_PULSE_SPEED) : 0.0f);
         shader.setVec3("tint", tint);
+        shader.setFloat("emissiveLevel", flicker * (o.ownPower ? 1.0f : roomPower));   // glows die in the blackout
         shader.setMat4("model", makeModelMat(o));
         o.model->Draw(shader);
     }
@@ -223,6 +225,7 @@ int main() {
 
         updateInteraction(scenes[curScene], deltaTime);
         updateAutomatic(scenes[curScene], player, deltaTime);
+        updateBlackout(scenes[curScene], deltaTime);
         if (gameOverTime >= 0.0f && !horrorOn)
         {
             toggleHorror(scenes);   // GAME OVER: the horror effects come on at once, no fade-in

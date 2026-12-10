@@ -35,6 +35,8 @@ void buildSurgery(Scene& s)
     Model* oxygen   = new Model("models/surgery/oxygen_rack/oxygen_rack.obj");
     Model* shelf    = new Model("models/surgery/cabinet/cabinet.obj");
     Model* glassCab = new Model("models/surgery/double_glass_cabinet/double_glass_cabinet.obj");
+    Model* glassL   = new Model("models/surgery/glass_cabinet_door_left/glass_cabinet_door_left.obj");
+    Model* glassR   = new Model("models/surgery/glass_cabinet_door_right/glass_cabinet_door_right.obj");
     Model* sofa     = new Model("models/surgery/sofa/sofa.obj");
     Model* curtain  = new Model("models/surgery/curtain_enclosure/curtain_enclosure.obj");
     Model* tray     = new Model("models/surgery/food_table/food_table.obj");
@@ -61,6 +63,7 @@ void buildSurgery(Scene& s)
     // with the machine's back against the left wall
     s.objects.push_back({ table,    glm::vec3(-1.5f,  0.365f, -3.62f), glm::vec3(0.0f, 301.0f, 0.0f), glm::vec3(0.25f)  }); // 1
     s.objects.push_back({ lamp,     glm::vec3(-1.5f,  3.405f, -3.62f), glm::vec3(0.0f, 301.0f, 0.0f), glm::vec3(0.12f)  }); // 2
+    s.objects.back().ownPower = true;   // its lenses keep glowing through the blackout
     s.objects.push_back({ machine,  glm::vec3(-2.05f, 2.435f, -3.5f),  glm::vec3(0.0f, 301.0f, 0.0f), glm::vec3(0.25f)  }); // 3
     s.objects.push_back({ monitor,  glm::vec3( 0.65f, 0.09f,  -5.1f),  glm::vec3(0.0f, 180.0f, 0.0f), glm::vec3(0.02f)  }); // 4 (right of the table, screen faces the door)
 
@@ -109,6 +112,9 @@ void buildSurgery(Scene& s)
     // drop ceiling under the room's ceiling: tile sections (two broken, their tiles fallen to the floor)
     // and glowing light panels, all one model laid out in room coordinates
     s.objects.push_back({ ceiling,  glm::vec3(0.0f), glm::vec3(0.0f), glm::vec3(1.0f) }); // 24
+    // the glass cabinet's two doors (18 is the cabinet without them); each model's origin is its hinge
+    s.objects.push_back({ glassL,   glm::vec3(-4.118f, 0.0f, -1.816f), glm::vec3(0.0f), glm::vec3(1.0f) }); // 25
+    s.objects.push_back({ glassR,   glm::vec3(-4.118f, 0.0f, -0.584f), glm::vec3(0.0f), glm::vec3(1.0f) }); // 26
 
     // walking bounds, lights and start points: config.h, section 7
     s.minX = SURGERY_MIN_X;  s.maxX = SURGERY_MAX_X;
@@ -140,7 +146,8 @@ void buildSurgery(Scene& s)
     s.interactables.push_back(doorI);
 
     // Interactable indices: 0 door, 1 lamp, 2 monitor, 3 wheelchair rolls out, 4 wheelchair, 5 wristband,
-    // 6 tray rolls across the door, 7 jar (falls on E), 8 specimen spills, 9 specimen (the end)
+    // 6 tray rolls across the door, 7 jar (falls on E), 8 specimen spills, 9 specimen (the end),
+    // 10 wheelchair (again, after it was pushed back), 11 glass cabinet doors
 
     // surgical lamp (rotation): flickers and buzzes once the wristband is read; spins two full turns,
     // and after that the specimen jar glows
@@ -160,6 +167,7 @@ void buildSurgery(Scene& s)
     lampI.attractColor = glm::vec3(1.0f, 0.95f, 0.8f);
     lampI.attractSound = "sounds/lamp_buzz.wav";
     lampI.attractSpot = true;           // the room's operating light is dead until now; it sputters with the buzz
+    lampI.blackout = true;              // reading the wristband kills the power; only this lamp still flickers
     s.interactables.push_back(lampI);
 
     // heart monitor (color): beats green by itself when you come in (the first thing to check);
@@ -297,4 +305,34 @@ void buildSurgery(Scene& s)
     specimenI.revealObject = 23;        // the zombie
     specimenI.sound = "sounds/specimen.wav";
     s.interactables.push_back(specimenI);
+
+    // wheelchair again (translation): once it is back in its place, E rolls it forward a little and back
+    Interactable wheelAgainI;
+    wheelAgainI.objectIndex = 7;
+    wheelAgainI.range = 2.4f;
+    wheelAgainI.viewAngle = 30.0f;
+    wheelAgainI.cameraPosition = glm::vec3(1.6f, 1.6f, 0.9f);
+    wheelAgainI.cameraTarget = glm::vec3(3.1f, 0.5f, -0.6f);
+    wheelAgainI.animation = ANIM_TRANSLATE;
+    wheelAgainI.duration = 2.4f;
+    wheelAgainI.amount = glm::vec3(-0.7f, 0.0f, -0.2f);   // out the way it rolled before, and back
+    wheelAgainI.needs = 4;              // after it was pushed back
+    wheelAgainI.sound = "sounds/wheelchair.wav";
+    s.interactables.push_back(wheelAgainI);
+
+    // glass cabinet (rotation): both doors swing open on their hinges, stay open a moment and close
+    Interactable cabinetI;
+    cabinetI.objectIndex = 26;          // right door; the left one is its partner and opens the other way
+    cabinetI.range = 2.2f;
+    cabinetI.viewAngle = 35.0f;
+    cabinetI.cameraPosition = glm::vec3(-2.2f, 1.55f, -0.7f);
+    cabinetI.cameraTarget = glm::vec3(-4.2f, 0.9f, -1.2f);
+    cabinetI.animation = ANIM_ROTATE;
+    cabinetI.swing = true;
+    cabinetI.duration = 3.0f;
+    cabinetI.amount = glm::vec3(0.0f, -100.0f, 0.0f);
+    cabinetI.partner = 25;
+    cabinetI.partnerAmount = glm::vec3(0.0f, 100.0f, 0.0f);
+    cabinetI.sound = "sounds/cabinet_creak.wav";
+    s.interactables.push_back(cabinetI);
 }

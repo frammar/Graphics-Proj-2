@@ -20,6 +20,7 @@ struct Message
 Message msgLocked;                // "It's locked. I need a key."
 Message msgKeyPicked;             // "Picked up surgery room key."
 Message msgKeyUsed;               // "Surgery room key was used."
+Message msgNeedLight;             // "Oh No! I need some light." (the surgery blackout)
 Message msgGameOver;              // the bloody GAME OVER at the end
 float gameOverTime = -1.0f;       // seconds since the game ended (-1 = still playing)
 Message msgPrompt;                // "PRESS E TO INTERACT", shown while the player looks at something they can use
@@ -66,6 +67,7 @@ void initMessages()
     msgLocked = loadMessage("msg_locked.png");
     msgKeyPicked = loadMessage("msg_key_picked.png");
     msgKeyUsed = loadMessage("msg_key_used.png");
+    msgNeedLight = loadMessage("msg_need_light.png");
     msgPrompt = loadMessage("prompt_interact.png");
     msgGameOver = loadMessage("game_over.png");
 }
