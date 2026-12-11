@@ -20,9 +20,10 @@ struct Message
 Message msgLocked;                // "It's locked. I need a key."
 Message msgKeyPicked;             // "Picked up surgery room key."
 Message msgKeyUsed;               // "Surgery room key was used."
-Message msgNeedLight;             // "Oh No! I need some light." (the surgery blackout)
-Message msgGameOver;              // the bloody GAME OVER at the end
-float gameOverTime = -1.0f;       // seconds since the game ended (-1 = still playing)
+Message msgNeedLight;             // "Oh No! I need some light." when the surgery room's power goes out
+Message msgGameOver;              // the bloody GAME OVER picture at the end
+float gameOverTime = -1.0f;       // seconds since GAME OVER started (-1 = still playing)
+Message msgTvHint;                // "What's the TV saying?" (until the player has used the lobby TV)
 Message msgPrompt;                // "PRESS E TO INTERACT", shown while the player looks at something they can use
 
 Message* shownMessage = nullptr;  // message on screen right now (nullptr = none)
@@ -69,6 +70,7 @@ void initMessages()
     msgKeyUsed = loadMessage("msg_key_used.png");
     msgNeedLight = loadMessage("msg_need_light.png");
     msgPrompt = loadMessage("prompt_interact.png");
+    msgTvHint = loadMessage("msg_tv_hint.png");
     msgGameOver = loadMessage("game_over.png");
 }
 
@@ -120,11 +122,13 @@ void drawMessage(float dt, int screenW, int screenH)
 {
     if (gameOverTime >= 0.0f && screenH > 0)
     {
-        // GAME OVER: fades in slowly once the zombie shows, big, in the bottom half (the face is above it)
+        // GAME OVER fades in slowly after the zombie shows up. it's big and low on the screen
+        // so it doesn't cover the zombie's face
         gameOverTime += dt;
-        float a = glm::clamp((gameOverTime - GAME_OVER_DELAY) / GAME_OVER_FADE, 0.0f, 1.0f);
-        if (a > 0.0f)
-            drawImage(msgGameOver, a, GAME_OVER_Y, GAME_OVER_H, screenW, screenH);
+        float alpha = (gameOverTime - GAME_OVER_DELAY) / GAME_OVER_FADE;
+        alpha = glm::clamp(alpha, 0.0f, 1.0f);
+        if (alpha > 0.0f)
+            drawImage(msgGameOver, alpha, GAME_OVER_Y, GAME_OVER_H, screenW, screenH);
     }
     if (shownMessage == nullptr || screenH == 0)
         return;

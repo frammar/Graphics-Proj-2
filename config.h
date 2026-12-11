@@ -160,10 +160,11 @@ const std::vector<glm::vec3> LOBBY_POINT_LIGHTS = {
     glm::vec3( 1.91f, 1.37f, 1.63f),   // desk monitor, right
     // the ceiling light panels (lobby_ceiling.obj), just under each one: a faint emergency glow
     glm::vec3(-2.1f, 2.3f, -1.2f), glm::vec3(2.7f, 2.3f, -1.2f), glm::vec3(0.3f, 2.3f, 1.2f),
-    glm::vec3(-2.1f, 2.3f,  3.6f), glm::vec3(2.7f, 2.3f,  3.6f), glm::vec3(-4.5f, 2.3f, 3.6f)
+    glm::vec3(-2.1f, 2.3f,  3.6f), glm::vec3(2.7f, 2.3f,  3.6f), glm::vec3(-4.5f, 2.3f, 3.6f),
+    glm::vec3( 0.0f, 2.1f,  4.15f)     // the lit SURGERY sign over the surgery door (its level: SIGN_LIGHT_LEVEL)
 };
 // brightness of each light above, 0..1 (the screens full, the dead ceiling panels faint)
-const std::vector<float> LOBBY_POINT_LIGHT_LEVELS = { 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 0.2f, 0.2f, 0.2f, 0.2f, 0.2f, 0.2f };
+const std::vector<float> LOBBY_POINT_LIGHT_LEVELS = { 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 0.2f, 0.2f, 0.2f, 0.2f, 0.2f, 0.2f, 0.7f };
 const glm::vec3 LOBBY_SPOT_POS = glm::vec3(-0.14f, 2.3f, 0.6f);     // shining down on the desk, just under the drop ceiling
 const glm::vec3 LOBBY_SPOT_DIR = glm::vec3(0.0f, -1.0f, 0.0f);
 const glm::vec3 LOBBY_PLAYER_START = glm::vec3(0.0f, 0.0f, 3.75f);  // back from the surgery room: just inside its door, behind the desk
@@ -188,6 +189,7 @@ const glm::vec3 SURGERY_SPOT_POS = glm::vec3(-1.5f, 2.8f, -3.62f);  // the surgi
 const glm::vec3 SURGERY_SPOT_DIR = glm::vec3(0.0f, -1.0f, 0.0f);
 const glm::vec3 SURGERY_PLAYER_START = glm::vec3(0.0f, 0.0f, 4.5f); // just inside the door, facing into the room (-z)
 const float     SURGERY_PLAYER_START_YAW = -90.0f;
+const float SURGERY_FLOOR_Y = 0.021f;     // height of the surgery floor tiles (the specimen grows up from here)
 
 
 // =====================================================================================
@@ -244,24 +246,37 @@ glm::vec3 spotColors[NUM_SPOT_COLORS] = {
 float sceneSpotInner[2] = { 18.0f, 22.0f };
 float sceneSpotOuter[2] = { 25.0f, 32.0f };
 float sceneSpotStrength[2] = { 1.0f, 1.8f };   // lobby desk lamp, surgical lamp (a strong operating light)
-const float SPOT_DEAD_LEVEL = 0.15f;      // the surgical lamp before it comes on: lenses this bright, no light
-const float SPOT_BLINK_LEVEL = 0.25f;     // between its blinks while it flickers
+const float SPOT_DEAD_LEVEL = 0.15f;      // the surgical lamp when it's off: its lenses are still this bright
+const float SPOT_BLINK_LEVEL = 0.25f;     // the surgical lamp between its blinks
 
-// the surgery blackout (blackout.h): after the wristband, the power dies and only the surgical lamp calls.
-// Times are seconds from the moment the wristband close-up ends.
-const float SWING_HOLD = 1.6f;            // a swinging door (swing in interactable.h) stays fully open for part of its time; bigger = longer
-const float BLACKOUT_ROOM_DIE = 0.6f;     // the room lights flicker hard and die by here
-const float BLACKOUT_FLASH_DIE = 1.6f;    // then the flashlight stutters and dies by here
-const float BLACKOUT_MESSAGE_AT = 2.4f;   // "Oh no! I need some light."
-const float BLACKOUT_LAMP_AT = 2.8f;      // the surgical lamp starts flickering
-const float BLACKOUT_FLICKER_RATE = 14.0f;   // how many times a second the dying lights jump on/off
-const float BLACKOUT_LAMP_RATE = 9.0f;       // same for the surgical lamp while it calls
-const float BLACKOUT_LAMP_ON = 0.45f;        // share of those jumps the lamp is on (0..1)
-const float SURGERY_FLOOR_Y = 0.021f;      // the surgery room's floor tiles are this high (the specimen rests on them)
-const float PANEL_OFF_AT = 0.15f;          // the panel used outside the blackout: seconds into its animation the lights go off...
-const float PANEL_ON_AT = 1.3f;            // ...and come back on (flickering up)
-const float BLACKOUT_PANEL_DELAY = 0.5f;    // seconds after the panel's breaker clunk that the power comes back
-const float BLACKOUT_RESTORE_TIME = 0.8f;    // after the lamp is used: the lights flicker back on this long
+// lobby: the lit SURGERY sign and the TV hint
+const float SIGN_FLICKER_EVERY = 6.0f;     // the lit SURGERY sign: about this often (seconds) it may sputter...
+const float SIGN_FLICKER_TIME = 0.7f;      // ...for this long...
+const float SIGN_FLICKER_RATE = 14.0f;     // ...switching on and off this many times a second...
+const float SIGN_DIM_LEVEL = 0.15f;        // ...down to this much of its glow
+const float SIGN_LIGHT_LEVEL = 0.7f;       // the light the sign casts on the door below it (0..1, like the lamps)
+const float HINT_FIRST = 4.0f;             // "What's the TV saying?": seconds into the lobby before it first shows...
+const float HINT_REPEAT = 20.0f;           // ...and again this often, until the TV has been used
+
+// surgery blackout (blackout.h). times are in seconds after the wristband close-up ends
+const float BLACKOUT_ROOM_DIE = 0.6f;      // the room lights flicker and are dead by now
+const float BLACKOUT_FLASH_DIE = 1.6f;     // then the flashlight flickers and is dead by now
+const float BLACKOUT_MESSAGE_AT = 2.4f;    // "Oh No! I need some light." (the panel starts glowing here too)
+const float BLACKOUT_LAMP_AT = 2.8f;       // the surgical lamp starts flickering and buzzing
+const float BLACKOUT_FLICKER_RATE = 14.0f; // how many times a second the dying lights flicker
+const float BLACKOUT_ROOM_OFF = 0.5f;      // how much of the time the room lights are off while they die (0..1)
+const float BLACKOUT_FLASH_OFF = 0.55f;    // same for the flashlight
+const float BLACKOUT_LAMP_RATE = 9.0f;     // how many times a second the surgical lamp flickers
+const float BLACKOUT_LAMP_ON = 0.45f;      // how much of the time it's on (0..1)
+const float BLACKOUT_LAMP_MIN = 0.6f;      // when it's on, its brightness is random between this and 1
+// the power coming back (the panel)
+const float BLACKOUT_PANEL_DELAY = 0.5f;   // seconds into the panel close-up before the power comes back
+const float BLACKOUT_RESTORE_TIME = 0.8f;  // the room lights flicker for this long before staying on
+const float BLACKOUT_RESTORE_OFF = 0.4f;   // how much of that time they're dim (0..1)
+const float BLACKOUT_RESTORE_DIM = 0.1f;   // how bright they are when dim
+// the panel used when there's no blackout
+const float PANEL_OFF_AT = 0.15f;          // seconds into its animation the lights go off...
+const float PANEL_ON_AT = 1.3f;            // ...and when they come back on
 // about 70% strength at the table, 1.8 units below the lamp (LearnOpenGL table, 32 units row)
 const float SPOT_LINEAR = 0.14f;
 const float SPOT_QUADRATIC = 0.07f;
@@ -415,6 +430,7 @@ const float INTERACT_DEFAULT_OPEN_ANGLE = -100.0f;
 const float INTERACT_DEFAULT_KNOCK_LIFT = 0.25f;
 
 const float FLY_TIME = 0.8f;              // seconds for the camera to fly to the object, and back
+const float SWING_HOLD = 1.6f;            // swinging doors (the glass cabinet): bigger = they stay open longer
 
 // door timeline, seconds after E: a still door in the dark, the latch clicks, a slow creak while it
 // swings away, then the camera moves through into darkness
@@ -477,6 +493,7 @@ const glm::vec3 ZOMBIE_LIGHT_OFFSET = glm::vec3(0.0f, 2.0f, 0.0f);   // red ligh
 const float ZOMBIE_LIGHT_FORWARD = 0.8f;      // ...and this far toward the camera
 const glm::vec3 ZOMBIE_LIGHT_COLOR = glm::vec3(1.0f, 0.1f, 0.06f);
 const float ZOMBIE_LIGHT_STRENGTH = 2.5f;
+const float ZOMBIE_MODEL_TURN = 270.0f;      // the zombie model faces +z, this turns it to face back at the camera
 
 
 // =====================================================================================

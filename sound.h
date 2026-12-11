@@ -1,22 +1,24 @@
 #pragma once
 
-// Sound effects with miniaudio (include/miniaudio.h, one open-source header, public domain / MIT-0).
-// Same idea as the Audio chapter of LearnOpenGL's Breakout, which used irrKlang: irrKlang can no
-// longer be downloaded, and miniaudio does the same job (several sounds at once, .wav/.mp3/.flac).
-// A missing file is silently skipped, so the game runs before the sound files are added.
+// Sounds, using miniaudio (include/miniaudio.h, a single free header file).
+// LearnOpenGL's Breakout game uses irrKlang for its audio chapter, but irrKlang can't be downloaded
+// anymore, so we used miniaudio instead. It works the same way: start an engine, then play files,
+// and it can play many sounds at the same time.
+// If a sound file is missing it just doesn't play, the game still runs.
 #include <cstdlib>
+// these 3 lines stop windows.h (which miniaudio includes) from clashing with GLFW and glm
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
-#undef APIENTRY                    // glad/GLFW define it too; windows.h (inside miniaudio) defines the same thing
-#define MINIAUDIO_IMPLEMENTATION   // the library's code is compiled here, once (main.cpp is the only .cpp)
+#undef APIENTRY
+#define MINIAUDIO_IMPLEMENTATION   // put miniaudio's code in here (only once, main.cpp is our only .cpp)
 #include "miniaudio.h"
 #include "config.h"
 
-ma_engine soundEngine;             // plays every sound, mixing them together
-bool soundReady = false;
+ma_engine soundEngine;
+bool soundReady = false;   // false if there's no sound device, then we just stay quiet
 bool soundTried = false;
 
-// Starts the engine the first time any sound is needed. false: no audio device, stay silent.
+// starts the sound engine the first time we need it
 bool soundStart()
 {
     if (!soundTried)
@@ -29,22 +31,22 @@ bool soundStart()
     return soundReady;
 }
 
-// Plays a sound file once, on top of anything already playing.
+// plays a sound once (it can overlap with other sounds)
 void playSound(const char* file)
 {
     if (soundStart() && file != nullptr)
         ma_engine_play_sound(&soundEngine, file, NULL);
 }
 
-// One of the footstep sounds, never the same one twice in a row.
+// plays a random footstep, but never the same one twice in a row
+int lastFootstep = 0;
 void playFootstep()
 {
-    static int last = 0;
-    last = (last + 1 + rand() % 3) % 4;
-    playSound(SOUND_FOOTSTEPS[last]);
+    lastFootstep = (lastFootstep + 1 + rand() % 3) % 4;
+    playSound(SOUND_FOOTSTEPS[lastFootstep]);
 }
 
-// A sound that repeats in the background (ambience, horror creaks), loaded once and started/stopped.
+// a sound that keeps repeating in the background (ambience, the horror creaking, game over)
 struct LoopSound
 {
     const char* file;
@@ -53,31 +55,34 @@ struct LoopSound
     bool tried = false;
 };
 
-LoopSound ambience[2] = { { SOUND_AMBIENCE[0] }, { SOUND_AMBIENCE[1] } };
+LoopSound ambience[2] = { { SOUND_AMBIENCE[0] }, { SOUND_AMBIENCE[1] } };   // lobby, surgery
 LoopSound horrorLoop = { SOUND_HORROR_LOOP };
 LoopSound gameOverLoop = { SOUND_GAMEOVER_LOOP };
 
-void setLoop(LoopSound& l, bool on)
+// turns a looping sound on or off (it loads the file the first time)
+void setLoop(LoopSound& loop, bool on)
 {
     if (!soundStart())
         return;
-    if (!l.tried)
+    if (!loop.tried)
     {
-        l.tried = true;
-        l.ready = ma_sound_init_from_file(&soundEngine, l.file, MA_SOUND_FLAG_DECODE, NULL, NULL, &l.sound) == MA_SUCCESS;
-        if (l.ready)
-            ma_sound_set_looping(&l.sound, MA_TRUE);
+        loop.tried = true;
+        loop.ready = ma_sound_init_from_file(&soundEngine, loop.file, MA_SOUND_FLAG_DECODE, NULL, NULL, &loop.sound) == MA_SUCCESS;
+        if (loop.ready)
+            ma_sound_set_looping(&loop.sound, MA_TRUE);
     }
-    if (!l.ready || on == (bool)ma_sound_is_playing(&l.sound))
+    if (!loop.ready)
         return;
-    if (on)
-        ma_sound_start(&l.sound);
-    else
-        ma_sound_stop(&l.sound);
+
+    bool playing = ma_sound_is_playing(&loop.sound);
+    if (on && !playing)
+        ma_sound_start(&loop.sound);
+    if (!on && playing)
+        ma_sound_stop(&loop.sound);
 }
 
-// Every frame: the current scene's ambience and the creaking while horror is on,
-// or only the game over music once the game has ended.
+// call every frame: the room's ambience, plus the creaking in horror mode.
+// after GAME OVER only the game over sound plays
 void updateSoundLoops(int scene, bool horror, bool gameOver)
 {
     setLoop(ambience[0], scene == 0 && !gameOver);

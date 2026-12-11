@@ -1,11 +1,10 @@
 #pragma once
 
-// The interaction system, shared by both scenes.
-// Press E close to an object while looking at it: player controls lock, the camera flies to the
-// object's camera spot, the object animates, the camera flies back and the object is reset.
-// Doors play a longer sequence in the style of classic survival-horror door transitions: the room fades
-// to black around the door, the latch clicks, the door creaks open, the camera moves through the
-// doorway into the dark, and the next scene fades in.
+// Pressing E on things (both scenes use this).
+// When you press E near an object you're looking at: you can't move, the camera flies over to the
+// object, the object plays its animation, the camera flies back and the object goes back to how it was.
+// Doors are a bit longer: the room goes dark around the door, it creaks open, the camera goes through
+// and the next scene fades in.
 
 #include <cmath>
 #include <glm/glm.hpp>
@@ -13,35 +12,37 @@
 #include "player.h"
 #include "sound.h"
 #include "message.h"
-#include "lights.h"        // the event light, for flashes
+#include "lights.h"        // for the event light (flashes and glows)
 #include "config.h"
 
-bool keys[8] = { false };          // keys the player has picked up (see givesKey / keyNeeded)
-bool collisionChanged = false;     // something moved for good: main.cpp rebuilds the scene's collision grid
+bool keys[8] = { false };          // which keys the player has (givesKey / keyNeeded)
+bool collisionChanged = false;     // something moved for good, main.cpp rebuilds the collision
 
+float blackoutTime = -1.0f;        // seconds since the surgery blackout started (-1 = not yet), see blackout.h
+float blackoutRestore = -1.0f;     // seconds since the panel turned the power back on (-1 = not yet)
+
+// everything about the interaction that's playing right now
 struct InteractionState
 {
-    int active = -1;               // index into the scene's interactables, -1 = normal navigation
+    int active = -1;               // which interactable is playing (-1 = none, you can walk around)
     float time = 0.0f;             // seconds since E was pressed
-    bool opens = false;            // doors: true = it opens, false = it is locked and only rattles
-    bool unlocking = false;        // doors: the key is used this time (plays the lock turning before it opens)
-    float swing = 0.0f;            // doors: signed angle, picked so it swings away from the player
-    glm::vec3 fromEye, fromTarget; // the player's camera when E was pressed (fly from it and back to it)
-    glm::vec3 camPos, camTarget;   // the object's camera (doors: mirrored when used from the other side)
-    glm::vec3 playerPos;           // where the player stood when E was pressed, and which way they faced
+    bool opens = false;            // doors: does it open or is it locked
+    bool unlocking = false;        // doors: we're using the key this time
+    float swing = 0.0f;            // doors: how far it opens (negative = the other way)
+    glm::vec3 fromEye, fromTarget; // where the camera was when E was pressed
+    glm::vec3 camPos, camTarget;   // where the camera goes
+    glm::vec3 playerPos;           // where the player was standing
     float playerYaw = 0.0f;
 
-    glm::vec3 eye, target;         // camera to use this frame (main.cpp reads these while active)
-    float worldFade = 0.0f;        // 0..1, darkens everything except the active object
-    float screenFade = 0.0f;       // 0..1, darkens everything
-    int switchTo = -1;             // scene main.cpp must switch to this frame (-1 = none)
+    glm::vec3 eye, target;         // the camera for this frame (main.cpp uses these)
+    float worldFade = 0.0f;        // 0..1, darkens everything except the object
+    float screenFade = 0.0f;       // 0..1, darkens the whole screen
+    int switchTo = -1;             // scene to switch to this frame (-1 = none)
 };
 
 InteractionState inter;
 
-// FLY_TIME, the door timeline and every other timing: config.h, section 12
-
-// 0 before time a, 1 after time b, and a smooth curve in between (slow start, slow end)
+// goes from 0 (before a) to 1 (after b), smoothly (like smoothstep in GLSL)
 float ease(float t, float a, float b)
 {
     float k = (t - a) / (b - a);
@@ -50,16 +51,13 @@ float ease(float t, float a, float b)
     return k * k * (3.0f - 2.0f * k);
 }
 
-// The closest interactable the player is near enough to AND looking at, or -1.
-// Distance is measured on the floor from the player to the object's focus point (cameraTarget);
-// the angle is between where the player looks and the direction from the eyes to that point.
-// true once the story step this interactable waits for (storyNeeds) is done
+// is the story step this one waits for done yet?
 bool storyReady(const Scene& sc, const Interactable& it)
 {
     return it.storyNeeds < 0 || sc.interactables[it.storyNeeds].storyDone;
 }
 
-// marks an interaction as used; it only counts for the story if its story step was ready
+// mark it as used. it only counts for the story if its story step was ready
 void markUsed(const Scene& sc, Interactable& it)
 {
     it.used = true;
@@ -67,6 +65,7 @@ void markUsed(const Scene& sc, Interactable& it)
         it.storyDone = true;
 }
 
+// returns the closest interactable you're close to and looking at, or -1
 int findInteractable(const Scene& sc, const Player& p)
 {
     int best = -1;
@@ -78,24 +77,26 @@ int findInteractable(const Scene& sc, const Player& p)
     {
         const Interactable& it = sc.interactables[i];
         if (!sc.objects[it.objectIndex].visible)
-            continue;                // e.g. a key that was already picked up
+            continue;   // already picked up
         if (it.needs >= 0 && !sc.interactables[it.needs].storyDone)
-            continue;                // an earlier step of the story has not been done yet
+            continue;   // the step before isn't done yet
         if (it.yieldsTo >= 0)
         {
             const Interactable& first = sc.interactables[it.yieldsTo];
             if ((first.needs < 0 || sc.interactables[first.needs].storyDone) && !first.used)
-                continue;            // the other interaction on this object is the one to do now
+                continue;   // the other interaction on this object goes first
         }
         if (it.automatic || ((it.stays || it.moveOnE) && it.used))
-            continue;                // plays by itself / already moved for good
+            continue;   // moves by itself, or it already moved for good
         if (it.knockRange > 0.0f && (!it.knockedDown || it.knockTimer < KNOCK_TIME))
-            continue;                // still standing (or still falling): nothing to stand back up
+            continue;   // hasn't fallen over, nothing to stand up
 
+        // distance on the floor only (ignore height)
         float dist = glm::length(glm::vec2(it.cameraTarget.x - p.position.x, it.cameraTarget.z - p.position.z));
         if (dist > it.range)
             continue;
 
+        // angle between where we look and the object
         glm::vec3 toObject = glm::normalize(it.cameraTarget - eye);
         float angle = glm::degrees(acos(glm::clamp(glm::dot(look, toObject), -1.0f, 1.0f)));
         if (angle > it.viewAngle)
@@ -110,14 +111,17 @@ int findInteractable(const Scene& sc, const Player& p)
     return best;
 }
 
+// puts the object back the way it was
 void resetObject(Scene& sc, Interactable& it)
 {
     SceneObject& o = sc.objects[it.objectIndex];
-    o.position = it.stays ? it.startPosition + it.amount : it.startPosition;
+    o.position = it.startPosition;
+    if (it.stays)
+        o.position = it.startPosition + it.amount;
     o.rotation = it.startRotation;
     if (it.moveOnE)
     {
-        // a one-way move: it stays where it ended up
+        // this one only moves once, so it stays where it ended up
         o.position = it.startPosition + it.autoMove;
         o.rotation = it.startRotation + it.autoTurn;
     }
@@ -132,12 +136,13 @@ void resetObject(Scene& sc, Interactable& it)
     }
 }
 
+// called when E is pressed on interactable `index`
 void startInteraction(Scene& sc, int index, const Player& p)
 {
     Interactable& it = sc.interactables[index];
     SceneObject& o = sc.objects[it.objectIndex];
 
-    // remember how the object looks now, to put it back afterwards
+    // save how it looks now so we can reset it after
     it.startPosition = o.position;
     it.startRotation = o.rotation;
     it.startScale = o.scale;
@@ -146,13 +151,13 @@ void startInteraction(Scene& sc, int index, const Player& p)
         it.partnerStart = sc.objects[it.partner].rotation;
     it.active = true;
     it.timer = 0.0f;
-    eventLightStrength = 0.0f;   // an attract glow (e.g. the note's) would otherwise stay on, right in the camera
+    eventLightStrength = 0.0f;   // turn off any glow, otherwise it stays on right in front of the camera
     if (it.revealObject >= 0 && it.revealDropFrom != glm::vec3(0.0f) && storyReady(sc, it))
         it.revealRest = sc.objects[it.revealObject].position;
 
     inter.active = index;
     inter.time = 0.0f;
-    // fly from wherever the camera is now (the eyes, or behind the shoulder in third person)
+    // start from wherever the camera is now (first or third person)
     glm::vec3 from = eye_pos(p);
     if (p.thirdPerson)
         from = thirdPersonCam(p, sc);
@@ -167,7 +172,7 @@ void startInteraction(Scene& sc, int index, const Player& p)
 
     if (it.isDoor)
     {
-        // a door unlocks for good once the player has its key
+        // if we have the key it unlocks for good
         inter.unlocking = it.locked && it.keyNeeded >= 0 && keys[it.keyNeeded];
         if (inter.unlocking)
         {
@@ -176,7 +181,7 @@ void startInteraction(Scene& sc, int index, const Player& p)
         }
         inter.opens = !it.locked;
 
-        // the camera spot marks the door's front side; work out which side the player is on
+        // the camera spot is on the door's front side. check which side the player is on
         glm::vec3 front = it.cameraPosition - it.cameraTarget;
         front.y = 0.0f;
         front = glm::normalize(front);
@@ -186,7 +191,7 @@ void startInteraction(Scene& sc, int index, const Player& p)
         inter.swing = it.openAngle;
         if (glm::dot(toPlayer, front) < 0.0f)
         {
-            // from the back: swing the other way (still away from the player) and mirror the camera to this side
+            // player is behind the door: open it the other way and put the camera on this side
             inter.swing = -it.openAngle;
             float d = glm::dot(it.cameraPosition - it.cameraTarget, front);
             inter.camPos = it.cameraPosition - 2.0f * d * front;
@@ -194,7 +199,7 @@ void startInteraction(Scene& sc, int index, const Player& p)
     }
 }
 
-// Puts the object back, gives its key and returns control to the player.
+// puts the object back and gives control back to the player
 void endInteraction(Scene& sc)
 {
     if (inter.active < 0)
@@ -202,7 +207,7 @@ void endInteraction(Scene& sc)
     Interactable& it = sc.interactables[inter.active];
     resetObject(sc, it);
     it.active = false;
-    bool reveal = storyReady(sc, it);   // (before markUsed: the drop belongs to this use)
+    bool reveal = storyReady(sc, it);   // check this before markUsed
     markUsed(sc, it);
     if (it.stays || it.knockRange > 0.0f)
         collisionChanged = true;
@@ -210,27 +215,27 @@ void endInteraction(Scene& sc)
         keys[it.givesKey] = true;
     if (it.knockRange > 0.0f)
     {
-        // stood back up: it stays that way (this is the "reset" of the fall)
+        // stood back up, so it stays up
         SceneObject& o = sc.objects[it.objectIndex];
         o.position = it.uprightPosition;
         o.rotation = it.uprightRotation;
         it.knockedDown = false;
         it.knockArmed = false;
     }
-    if (it.revealObject >= 0 && reveal)   // its item only drops once its story step is ready
+    if (it.revealObject >= 0 && reveal)
     {
         sc.objects[it.revealObject].visible = true;
         if (it.revealDropFrom != glm::vec3(0.0f))
-            sc.objects[it.revealObject].position = it.revealRest;   // landed, even if cut short mid-fall
-        it.revealObject = -1;
+            sc.objects[it.revealObject].position = it.revealRest;   // in case it was still falling
+        it.revealObject = -1;   // only once
     }
     if (it.moveOnE && it.isPickup)
-        sc.objects[it.objectIndex].visible = false;   // picked up (e.g. the wristband): it's in the player's pocket now
+        sc.objects[it.objectIndex].visible = false;   // it's in the player's pocket now
     inter.active = -1;
     inter.worldFade = 0.0f;
 }
 
-// Stops a running interaction straight away (e.g. the player switches scene in the middle of it).
+// stops the interaction right away (like when you switch scenes in the middle of it)
 void cancelInteraction(Scene& sc)
 {
     if (inter.active < 0)
@@ -239,8 +244,8 @@ void cancelInteraction(Scene& sc)
     inter.screenFade = 0.0f;
 }
 
-// The finale (see Interactable::gameOver). g = seconds since the object's animation finished,
-// gBefore = the same one frame earlier (to start sounds exactly once).
+// The ending. g = seconds since the specimen's animation finished, gBefore = same thing last frame.
+// The specimen jumps at your face, the screen goes black, then you see yourself as the zombie.
 void updateGameOver(Scene& sc, Interactable& it, float g, float gBefore)
 {
     inter.eye = inter.camPos;
@@ -250,18 +255,20 @@ void updateGameOver(Scene& sc, Interactable& it, float g, float gBefore)
 
     if (g < LEAP_TIME + BLACK_TIME)
     {
-        // leaps at the face: speeds up toward a spot just in front of the camera, growing as it comes,
-        // and turns over (around x) so its tentacles (the model's -y end) land on the camera.
-        // The model's middle is SPECIMEN_MIDDLE units above its origin.
-        // shortcut: the turn is only around x, so it assumes the camera is straight along z from the
-        // object (true for the specimen); use a full look-at rotation if another object needs it.
+        // it speeds up toward the camera, grows, and flips over (around x) so its tentacles
+        // end up on the camera. this only works because the camera is straight in front of it on z
         SceneObject& o = sc.objects[it.objectIndex];
         float f = glm::clamp(g / LEAP_TIME, 0.0f, 1.0f);
-        f = f * f;
+        f = f * f;   // speeds up
         o.scale = it.startScale * (1.0f + LEAP_GROW * f);
-        glm::vec3 toCam = glm::normalize(inter.camPos - (it.startPosition + glm::vec3(0.0f, SPECIMEN_MIDDLE * it.startScale.y, 0.0f)));
-        float flip = glm::degrees(atan2(-toCam.z, -toCam.y));      // turn that points -y at the camera
-        o.rotation.x = glm::mix(it.startRotation.x, flip, ease(g, 0.0f, LEAP_TIME * LEAP_TURN));   // turned before it arrives
+
+        // the angle that points its tentacles (the model's -y side) at the camera
+        glm::vec3 middleStart = it.startPosition + glm::vec3(0.0f, SPECIMEN_MIDDLE * it.startScale.y, 0.0f);
+        glm::vec3 toCam = glm::normalize(inter.camPos - middleStart);
+        float flip = glm::degrees(atan2(-toCam.z, -toCam.y));
+        o.rotation.x = glm::mix(it.startRotation.x, flip, ease(g, 0.0f, LEAP_TIME * LEAP_TURN));
+
+        // move it so its middle ends up just in front of the camera
         float r = glm::radians(o.rotation.x);
         glm::vec3 middle = glm::vec3(0.0f, cos(r), sin(r)) * SPECIMEN_MIDDLE * o.scale.y;
         glm::vec3 face = inter.camPos + LEAP_FACE_GAP * glm::normalize(inter.camTarget - inter.camPos);
@@ -270,36 +277,233 @@ void updateGameOver(Scene& sc, Interactable& it, float g, float gBefore)
         return;
     }
 
-    // the player has turned: they stand where they were as the zombie, turned around to lunge at the
-    // camera, which is back in the room the way they came (open floor, so never inside a wall)
+    // now you're the zombie, standing where you were, turned around toward the camera
     SceneObject& z = sc.objects[it.revealObject];
-    glm::vec3 fwd = glm::vec3(cos(glm::radians(inter.playerYaw)), 0.0f, sin(glm::radians(inter.playerYaw)));
+    glm::vec3 forward = glm::vec3(cos(glm::radians(inter.playerYaw)), 0.0f, sin(glm::radians(inter.playerYaw)));
     if (!z.visible)
     {
         sc.objects[it.objectIndex].visible = false;
         z.position = glm::vec3(inter.playerPos.x, 0.0f, inter.playerPos.z);
-        z.rotation = glm::vec3(0.0f, 270.0f - inter.playerYaw, 0.0f);  // the model faces +z; 90 - yaw would face where the player looked
+        z.rotation = glm::vec3(0.0f, ZOMBIE_MODEL_TURN - inter.playerYaw, 0.0f);
         z.visible = true;
-        it.objectIndex = it.revealObject;   // so the darkened room (worldFade) leaves the zombie lit
+        it.objectIndex = it.revealObject;   // so the darkening (worldFade) skips the zombie
         playSound(SOUND_ZOMBIE_ROAR);
-        gameOverTime = 0.0f;                // message.h: GAME OVER fades in
+        gameOverTime = 0.0f;                // starts the GAME OVER text (message.h)
     }
-    // the camera slowly closes in on its face, lit red from above
-    float c = ease(g, LEAP_TIME + BLACK_TIME, LEAP_TIME + BLACK_TIME + ZOMBIE_ZOOM_TIME);
-    inter.eye = z.position - fwd * (ZOMBIE_CAM_START - ZOMBIE_CAM_CLOSER * c) + glm::vec3(0.0f, ZOMBIE_CAM_HEIGHT, 0.0f);
+
+    // the camera slowly moves in on its face, with a red light above it
+    float start = LEAP_TIME + BLACK_TIME;
+    float c = ease(g, start, start + ZOMBIE_ZOOM_TIME);
+    inter.eye = z.position - forward * (ZOMBIE_CAM_START - ZOMBIE_CAM_CLOSER * c) + glm::vec3(0.0f, ZOMBIE_CAM_HEIGHT, 0.0f);
     inter.target = z.position + glm::vec3(0.0f, ZOMBIE_LOOK_HEIGHT, 0.0f);
-    inter.screenFade = 1.0f - ease(g, LEAP_TIME + BLACK_TIME, LEAP_TIME + BLACK_TIME + ZOMBIE_FADE);
+    inter.screenFade = 1.0f - ease(g, start, start + ZOMBIE_FADE);
     inter.worldFade = ZOMBIE_WORLD_FADE;
-    eventLightPos = z.position + ZOMBIE_LIGHT_OFFSET - fwd * ZOMBIE_LIGHT_FORWARD;
+    eventLightPos = z.position + ZOMBIE_LIGHT_OFFSET - forward * ZOMBIE_LIGHT_FORWARD;
     eventLightColor = ZOMBIE_LIGHT_COLOR;
     eventLightStrength = ZOMBIE_LIGHT_STRENGTH;
 }
 
+// a door that opens: it swings open and the camera goes through
+void updateOpeningDoor(Scene& sc, Interactable& it, SceneObject& o, float t, float before)
+{
+    inter.worldFade = ease(t, FLY_TIME, DOOR_DARK);
+    if (inter.unlocking && before < FLY_TIME && t >= FLY_TIME)
+        playSound(SOUND_DOOR_UNLOCK);
+    if (before < DOOR_SOUND && t >= DOOR_SOUND && it.sound != nullptr)
+        playSound(it.sound);
+
+    // swing the door slowly
+    o.rotation.y = it.startRotation.y + inter.swing * ease(t, DOOR_SOUND, DOOR_OPENED);
+
+    // move the camera a little toward the door while it opens, then through it
+    glm::vec3 forward = glm::normalize(inter.camTarget - inter.camPos);
+    float throughDoor = glm::length(inter.camTarget - inter.camPos) + DOOR_PAST;
+    float push = DOOR_CREEP * ease(t, FLY_TIME, DOOR_OPENED) + (throughDoor - DOOR_CREEP) * ease(t, DOOR_OPENED, DOOR_BLACK);
+    inter.eye += forward * push;
+    inter.target += forward * push;
+
+    inter.screenFade = ease(t, DOOR_OPENED + DOOR_FADE_DELAY, DOOR_BLACK);
+    if (t >= DOOR_BLACK)
+    {
+        // all black now: reset the door and tell main.cpp to switch scenes.
+        // screenFade stays at 1 and fades out in updateInteraction
+        endInteraction(sc);
+        inter.switchTo = it.targetScene;
+    }
+}
+
+// a locked door: it gets dark around it, the door rattles, then the light comes back
+void updateLockedDoor(Interactable& it, SceneObject& o, float t, float before)
+{
+    inter.worldFade = ease(t, FLY_TIME, DOOR_DARK) - ease(t, LOCK_RATTLE, LOCK_LIGHT);
+    if (before < DOOR_DARK && t >= DOOR_DARK)
+    {
+        playSound(SOUND_DOOR_LOCKED);
+        showMessage(msgLocked);
+    }
+
+    float rattle = 0.0f;
+    if (t > DOOR_DARK && t < LOCK_RATTLE)
+        rattle = RATTLE_ANGLE * fabs(sin((t - DOOR_DARK) * RATTLE_SPEED));
+    if (inter.swing < 0.0f)
+        rattle = -rattle;
+    o.rotation.y = it.startRotation.y + rattle;
+}
+
+// the hidden object that shows up: either it falls down from somewhere (revealDropFrom)
+// or it was under the object and you see it when it moves away. the camera looks down at it.
+// k is how far the camera is flown in (0..1)
+void updateReveal(Scene& sc, Interactable& it, float t, float before, float k)
+{
+    if (it.revealObject < 0 || !storyReady(sc, it))
+        return;
+
+    if (it.revealDropFrom != glm::vec3(0.0f))
+    {
+        float drop = FLY_TIME + it.duration * DROP_AT;
+        float look = ease(t, drop - DROP_LOOK_TIME * 0.5f, drop + DROP_LOOK_TIME * 0.5f);
+        inter.target += (it.revealLook - inter.camTarget) * look * k;
+        if (before < drop + DROP_FALL_TIME && t >= drop + DROP_FALL_TIME && it.revealSound != nullptr)
+            playSound(it.revealSound);
+        if (t >= drop)
+        {
+            // falls faster and faster (f*f)
+            float f = glm::min((t - drop) / DROP_FALL_TIME, 1.0f);
+            SceneObject& d = sc.objects[it.revealObject];
+            d.visible = true;
+            d.position = glm::mix(it.revealDropFrom, it.revealRest, f * f);
+        }
+    }
+    else if (it.revealLook != glm::vec3(0.0f))
+    {
+        // it was under the object (the wristband under the wheelchair)
+        float uncover = FLY_TIME + it.duration * DROP_AT;
+        inter.target += (it.revealLook - inter.camTarget) * ease(t, uncover, uncover + DROP_LOOK_TIME) * k;
+        if (t >= uncover)
+            sc.objects[it.revealObject].visible = true;
+    }
+}
+
+// a one-time move played with the camera watching (the jar falling, picking up the wristband).
+// a = how far the animation is (0..1)
+void updateMoveOnE(Scene& sc, Interactable& it, SceneObject& o, float t, float a)
+{
+    float m = glm::clamp((t - FLY_TIME) / it.autoTime, 0.0f, 1.0f);
+    float f = ease(m, 0.0f, 1.0f);
+    if (it.autoFall)
+        f = m * m;   // falling speeds up
+    o.position = it.startPosition + it.autoMove * f;
+    o.rotation = it.startRotation + it.autoTurn * f;
+    if (it.carries >= 0 && !it.used)
+    {
+        // the thing inside moves with it until it lands
+        sc.objects[it.carries].position = o.position;
+        sc.objects[it.carries].rotation = o.rotation;
+    }
+    if (it.isPickup)
+    {
+        // held up to your face: light it from the camera so you can read it
+        eventLightPos = it.cameraPosition;
+        eventLightColor = PICKUP_LIGHT_COLOR;
+        eventLightStrength = 0.0f;
+        if (a < 1.0f)
+            eventLightStrength = PICKUP_LIGHT_STRENGTH;
+        else
+            o.visible = false;   // put it away before the camera flies back
+    }
+    if (m >= 1.0f && !it.used)
+    {
+        // marked as used now (not at the end) so the next step can start while we still watch
+        markUsed(sc, it);
+        if (it.autoHide)
+            o.visible = false;
+        if (it.revealObject >= 0)
+            sc.objects[it.revealObject].visible = true;
+    }
+}
+
+// the normal animations (rotate, move, scale, color) and the flash object
+void updateObjectAnimation(Scene& sc, Interactable& it, SceneObject& o, float t, float before)
+{
+    float soundAt = FLY_TIME;
+    if (it.moveOnE && it.autoFall)
+        soundAt = FLY_TIME + it.autoTime;   // the jar makes its sound when it hits the floor
+    if (before < soundAt && t >= soundAt && it.sound != nullptr)
+        playSound(it.sound);
+
+    float a = (t - FLY_TIME) / it.duration;   // 0..1 how far the animation is
+    if (a < 0.0f) a = 0.0f;
+    if (a > 1.0f) a = 1.0f;
+    // goes 0 -> 1 -> 0, `repeats` times
+    float wave = 0.5f - 0.5f * cos(2.0f * 3.14159265f * it.repeats * a);
+    if (it.stays)
+        wave = ease(a, 0.0f, 1.0f);   // goes 0 -> 1 and stays
+
+    if (it.moveOnE)
+    {
+        updateMoveOnE(sc, it, o, t, a);
+    }
+    else if (it.isPickup)
+    {
+        // (the lobby key) goes up a bit and spins once, then it's gone
+        o.position = it.startPosition + glm::vec3(0.0f, PICKUP_RISE, 0.0f) * ease(a, 0.0f, 1.0f);
+        o.rotation.y = it.startRotation.y + 360.0f * ease(a, 0.0f, 1.0f);
+        if (a >= 1.0f && o.visible)
+        {
+            o.visible = false;
+            showMessage(msgKeyPicked);
+        }
+    }
+    else if (it.animation == ANIM_ROTATE)
+    {
+        float r = ease(a, 0.0f, 1.0f);
+        if (it.swing)
+            r = glm::min(1.0f, SWING_HOLD * wave);   // open, wait, close
+        o.rotation = it.startRotation + it.amount * r;
+        if (it.partner >= 0)
+            sc.objects[it.partner].rotation = it.partnerStart + it.partnerAmount * r;
+        if (it.knockRange > 0.0f)
+            o.position = glm::mix(it.startPosition, it.uprightPosition, ease(a, 0.0f, 1.0f));
+    }
+
+    if (it.animation == ANIM_TRANSLATE)
+        o.position = it.startPosition + it.amount * wave;
+
+    if (it.animation == ANIM_SCALE)
+    {
+        o.scale = it.startScale * glm::mix(glm::vec3(1.0f), it.amount, wave);
+        if (it.scaleOnFloor)
+        {
+            // it grows around its middle, so lift it by the same amount to keep it on the floor
+            float height = it.startPosition.y - SURGERY_FLOOR_Y;
+            o.position.y = SURGERY_FLOOR_Y + height * glm::mix(1.0f, it.amount.y, wave);
+        }
+    }
+
+    if (it.animation == ANIM_COLOR)
+        o.color = glm::mix(it.startColor, it.amount, wave);
+
+    if (it.flashObject >= 0)
+    {
+        // shown on the top half of every wave, so it flashes `repeats` times
+        bool on = a > 0.0f && a < 1.0f && wave > 0.5f;
+        if (on && !sc.objects[it.flashObject].visible && it.flashSound != nullptr)
+            playSound(it.flashSound);
+        sc.objects[it.flashObject].visible = on;
+        eventLightPos = it.cameraTarget + EVENT_LIGHT_OFFSET * glm::normalize(it.cameraPosition - it.cameraTarget);
+        eventLightColor = it.flashColor;
+        eventLightStrength = 0.0f;
+        if (on)
+            eventLightStrength = EVENT_LIGHT_STRENGTH;
+    }
+}
+
+// call every frame
 void updateInteraction(Scene& sc, float dt)
 {
     inter.switchTo = -1;
 
-    // after a door: fade the new view in (the player can already move)
+    // nothing playing: if we just came through a door, fade the screen back in
     if (inter.active < 0)
     {
         if (inter.screenFade > 0.0f)
@@ -313,310 +517,189 @@ void updateInteraction(Scene& sc, float dt)
 
     Interactable& it = sc.interactables[inter.active];
     SceneObject& o = sc.objects[it.objectIndex];
-    float before = inter.time;
+    float before = inter.time;   // last frame's time, so sounds only play once
     inter.time += dt;
     float t = inter.time;
     it.timer = t;
 
-    // how long the whole interaction takes
+    // how long the whole thing takes: fly in, animation, fly back
     float total = FLY_TIME + it.duration + FLY_TIME;
-    if (it.isDoor)             // a locked door flies back after its rattle; an opening door ends at DOOR_BLACK
-        total = inter.opens ? DOOR_BLACK + FLY_TIME : LOCK_END;   // (below), so it never starts flying back
+    if (it.isDoor && inter.opens)
+        total = DOOR_BLACK + FLY_TIME;   // ends at DOOR_BLACK, never flies back
+    else if (it.isDoor)
+        total = LOCK_END;
 
-    // camera: fly in, stay, fly back. k goes 0 -> 1 -> 0
+    // the camera: k goes 0 -> 1 (fly in), stays 1, then 1 -> 0 (fly back)
     float k = ease(t, 0.0f, FLY_TIME) - ease(t, total - FLY_TIME, total);
     inter.eye = glm::mix(inter.fromEye, inter.camPos, k);
     inter.target = glm::mix(inter.fromTarget, inter.camTarget, k);
 
     if (it.gameOver && t >= FLY_TIME + it.duration)
     {
-        updateGameOver(sc, it, t - FLY_TIME - it.duration, before - FLY_TIME - it.duration);
-        return;
+        float g = t - FLY_TIME - it.duration;
+        updateGameOver(sc, it, g, before - FLY_TIME - it.duration);
+        return;   // the game is over, it never ends
     }
 
     if (it.isDoor && inter.opens)
     {
-        inter.worldFade = ease(t, FLY_TIME, DOOR_DARK);
-        if (inter.unlocking && before < FLY_TIME && t >= FLY_TIME)
-            playSound(SOUND_DOOR_UNLOCK);
-        if (before < DOOR_SOUND && t >= DOOR_SOUND && it.sound != nullptr)
-            playSound(it.sound);
-
-        // the door swings slowly away from the player on its hinge
-        o.rotation.y = it.startRotation.y + inter.swing * ease(t, DOOR_SOUND, DOOR_OPENED);
-
-        // the camera creeps toward the door the whole time, then moves through the doorway
-        // (stays still during the fly-in, so the fly-in ends exactly on the camera spot)
-        glm::vec3 forward = glm::normalize(inter.camTarget - inter.camPos);
-        float throughDoor = glm::length(inter.camTarget - inter.camPos) + DOOR_PAST;
-        float push = DOOR_CREEP * ease(t, FLY_TIME, DOOR_OPENED) + (throughDoor - DOOR_CREEP) * ease(t, DOOR_OPENED, DOOR_BLACK);
-        inter.eye += forward * push;
-        inter.target += forward * push;
-
-        inter.screenFade = ease(t, DOOR_OPENED + DOOR_FADE_DELAY, DOOR_BLACK);
-        if (t >= DOOR_BLACK)
-        {
-            // fully black: close the door again, give control back, and tell main.cpp where to go.
-            // screenFade stays at 1 and fades out above, once the player sees through their own eyes again.
-            endInteraction(sc);
-            inter.switchTo = it.targetScene;
-        }
+        updateOpeningDoor(sc, it, o, t, before);
         return;
     }
 
     if (it.isDoor)
     {
-        // locked: darken around the door, rattle it against the frame, then light the room again
-        inter.worldFade = ease(t, FLY_TIME, DOOR_DARK) - ease(t, LOCK_RATTLE, LOCK_LIGHT);
-        if (before < DOOR_DARK && t >= DOOR_DARK)
-        {
-            playSound(SOUND_DOOR_LOCKED);
-            showMessage(msgLocked);
-        }
-
-        float rattle = 0.0f;
-        if (t > DOOR_DARK && t < LOCK_RATTLE)
-            rattle = RATTLE_ANGLE * fabs(sin((t - DOOR_DARK) * RATTLE_SPEED));
-        if (inter.swing < 0.0f)
-            rattle = -rattle;
-        o.rotation.y = it.startRotation.y + rattle;
+        updateLockedDoor(it, o, t, before);
     }
     else
     {
-        // something drops out: it falls (faster and faster) from revealDropFrom to its place, and the
-        // camera turns down to watch it land; the camera only turns back during the fly back
-        if (it.revealObject >= 0 && it.revealDropFrom != glm::vec3(0.0f) && storyReady(sc, it))
-        {
-            float drop = FLY_TIME + it.duration * DROP_AT;
-            float look = ease(t, drop - DROP_LOOK_TIME * 0.5f, drop + DROP_LOOK_TIME * 0.5f);
-            inter.target += (it.revealLook - inter.camTarget) * look * k;
-            if (before < drop + DROP_FALL_TIME && t >= drop + DROP_FALL_TIME && it.revealSound != nullptr)
-                playSound(it.revealSound);
-            if (t >= drop)
-            {
-                float f = glm::min((t - drop) / DROP_FALL_TIME, 1.0f);
-                SceneObject& d = sc.objects[it.revealObject];
-                d.visible = true;
-                d.position = glm::mix(it.revealDropFrom, it.revealRest, f * f);
-            }
-        }
-        // something uncovered (e.g. under the wheelchair as it is pushed away): it shows up where it lies,
-        // and the camera turns down to it
-        else if (it.revealObject >= 0 && it.revealLook != glm::vec3(0.0f) && storyReady(sc, it))
-        {
-            float uncover = FLY_TIME + it.duration * DROP_AT;
-            inter.target += (it.revealLook - inter.camTarget) * ease(t, uncover, uncover + DROP_LOOK_TIME) * k;
-            if (t >= uncover)
-                sc.objects[it.revealObject].visible = true;
-        }
-
-        // normal object: the animation plays while the camera is on it
-        float soundAt = FLY_TIME + (it.moveOnE && it.autoFall ? it.autoTime : 0.0f);
-        if (before < soundAt && t >= soundAt && it.sound != nullptr)
-            playSound(it.sound);
-
-        float a = (t - FLY_TIME) / it.duration;      // 0..1 progress of the animation
-        if (a < 0.0f) a = 0.0f;
-        if (a > 1.0f) a = 1.0f;
-        float wave = 0.5f - 0.5f * cos(2.0f * 3.14159265f * it.repeats * a);   // 0 -> 1 -> 0, `repeats` times
-        if (it.stays)
-            wave = ease(a, 0.0f, 1.0f);                                       // 0 -> 1, and stays
-
-        if (it.moveOnE)
-        {
-            // the automatic move (autoMove, autoTurn, autoTime...), played while the camera watches
-            float m = glm::clamp((t - FLY_TIME) / it.autoTime, 0.0f, 1.0f);
-            float f = it.autoFall ? m * m : ease(m, 0.0f, 1.0f);
-            o.position = it.startPosition + it.autoMove * f;
-            o.rotation = it.startRotation + it.autoTurn * f;
-            if (it.carries >= 0 && !it.used)   // only until it lands: then the carried object moves on its own
-            {
-                sc.objects[it.carries].position = o.position;
-                sc.objects[it.carries].rotation = o.rotation;
-            }
-            if (it.isPickup)
-            {
-                // held up to the face: a soft light from the viewer so all of it shows, not just the
-                // part inside the torch beam; gone into the pocket before the camera flies back
-                eventLightPos = it.cameraPosition;
-                eventLightColor = PICKUP_LIGHT_COLOR;
-                eventLightStrength = a < 1.0f ? PICKUP_LIGHT_STRENGTH : 0.0f;
-                if (a >= 1.0f)
-                    o.visible = false;
-            }
-            if (m >= 1.0f && !it.used)
-            {
-                markUsed(sc, it);
-                if (it.autoHide)
-                    o.visible = false;
-                if (it.revealObject >= 0)
-                    sc.objects[it.revealObject].visible = true;
-            }
-        }
-        else if (it.isPickup)
-        {
-            // rise a little while turning once, then vanish (the player has it now)
-            o.position = it.startPosition + glm::vec3(0.0f, PICKUP_RISE, 0.0f) * ease(a, 0.0f, 1.0f);
-            o.rotation.y = it.startRotation.y + 360.0f * ease(a, 0.0f, 1.0f);
-            if (a >= 1.0f && o.visible)
-            {
-                o.visible = false;
-                showMessage(msgKeyPicked);
-            }
-        }
-        else if (it.animation == ANIM_ROTATE)
-        {
-            float r = ease(a, 0.0f, 1.0f);
-            if (it.swing)
-                r = glm::min(1.0f, SWING_HOLD * wave);   // open, stay open a moment, close
-            o.rotation = it.startRotation + it.amount * r;
-            if (it.partner >= 0)
-                sc.objects[it.partner].rotation = it.partnerStart + it.partnerAmount * r;
-            if (it.knockRange > 0.0f)
-                o.position = glm::mix(it.startPosition, it.uprightPosition, ease(a, 0.0f, 1.0f));
-        }
-        if (it.animation == ANIM_TRANSLATE)
-            o.position = it.startPosition + it.amount * wave;
-        if (it.animation == ANIM_SCALE)
-        {
-            o.scale = it.startScale * glm::mix(glm::vec3(1.0f), it.amount, wave);
-            if (it.scaleOnFloor)   // it grows around its origin, so the origin's height above the floor grows with it
-                o.position.y = SURGERY_FLOOR_Y + (it.startPosition.y - SURGERY_FLOOR_Y) * glm::mix(1.0f, it.amount.y, wave);
-        }
-        if (it.animation == ANIM_COLOR)
-            o.color = glm::mix(it.startColor, it.amount, wave);
-
-        if (it.flashObject >= 0)
-        {
-            // on during the top half of each wave, off in between: `repeats` hard flashes
-            bool on = a > 0.0f && a < 1.0f && wave > 0.5f;
-            if (on && !sc.objects[it.flashObject].visible && it.flashSound != nullptr)
-                playSound(it.flashSound);
-            sc.objects[it.flashObject].visible = on;
-            eventLightPos = it.cameraTarget + EVENT_LIGHT_OFFSET * glm::normalize(it.cameraPosition - it.cameraTarget);
-            eventLightColor = it.flashColor;
-            eventLightStrength = on ? EVENT_LIGHT_STRENGTH : 0.0f;
-        }
+        updateReveal(sc, it, t, before, k);
+        updateObjectAnimation(sc, it, o, t, before);
     }
 
     if (t >= total)
         endInteraction(sc);
 }
 
-// Things that happen without E: attract glitches (e.g. the TV) and knock-over objects (e.g. the wet
-// floor sign falling when the player walks past). Call every frame, after updateInteraction.
-float blackoutTime = -1.0f;   // seconds into the surgery blackout (-1 = not started), blackout.h
-float blackoutRestore = -1.0f;   // seconds since the panel brought the power back (-1 = not yet), blackout.h
+// the blinking/glowing that calls the player over. returns how bright it is right now (0..1).
+// lit = the brightest glow so far this frame, there's only one event light so the brightest one gets it
+float updateAttract(Scene& sc, Interactable& it, bool ready, bool held, float dt, float& lit)
+{
+    float glow = 0.0f;
+    bool attractDone = it.storyDone || (it.attractUntil >= 0 && sc.interactables[it.attractUntil].used);
 
+    if (it.attract && !attractDone && !it.active && ready && !held && inter.active < 0 && sc.objects[it.objectIndex].visible)
+    {
+        float before = it.attractTimer;
+        it.attractTimer = fmod(it.attractTimer + dt, it.attractPeriod);
+        if (it.attractTimer < before && it.attractSound != nullptr)
+            playSound(it.attractSound);   // the timer just wrapped around: a new blink
+
+        float t = it.attractTimer;
+        if (it.attractPulse)
+            glow = 0.5f - 0.5f * cos(2.0f * 3.14159265f * t / it.attractPeriod);   // slow fade in and out
+        else if (t < BLINK1_END || (t > BLINK2_START && t < BLINK2_END))
+            glow = 1.0f;                                                         // two quick blinks
+
+        if (it.attractObject >= 0)
+            sc.objects[it.attractObject].visible = glow > 0.5f;
+        if (it.attractStrength * glow >= lit)
+        {
+            lit = it.attractStrength * glow;
+            if (it.attractLight != glm::vec3(0.0f))
+                eventLightPos = it.attractLight;
+            else
+                eventLightPos = it.cameraTarget + EVENT_LIGHT_OFFSET * glm::normalize(it.cameraPosition - it.cameraTarget);
+            eventLightColor = it.attractColor;
+            eventLightStrength = lit;
+        }
+    }
+    else if (it.attract && attractDone && !it.active && it.attractTimer >= 0.0f)
+    {
+        // it's been used, turn the glow off for good
+        if (it.attractObject >= 0)
+            sc.objects[it.attractObject].visible = false;
+        if (inter.active < 0)
+            eventLightStrength = 0.0f;
+        it.attractTimer = -1.0f;
+    }
+    return glow;
+}
+
+// the surgical lamp's spotlight: off at first, on while it spins, flickers in the blackout
+// (blackout.h does that part), and stays on once the power is back
+void updateSurgicalLamp(Scene& sc, Interactable& it, bool ready, bool held, float glow)
+{
+    if (it.active || blackoutRestore >= 0.0f)
+        spotLevel = 1.0f;
+    else if (ready && !held)
+        spotLevel = SPOT_BLINK_LEVEL + (1.0f - SPOT_BLINK_LEVEL) * glow;
+    else
+        spotLevel = 0.0f;
+    // the lamp's glowing lenses get darker with it
+    sc.objects[it.objectIndex].color = glm::vec3(glm::max(spotLevel, SPOT_DEAD_LEVEL));
+}
+
+// a one-time move that plays by itself (the wheelchair rolling at you, the tray, the specimen spilling)
+void updateAutoMove(Scene& sc, Interactable& it, const Player& p, bool ready, float dt)
+{
+    SceneObject& o = sc.objects[it.objectIndex];
+    if (it.autoTimer < 0.0f)
+    {
+        // not started yet, check if it should start now
+        float dist = glm::length(glm::vec2(o.position.x - p.position.x, o.position.z - p.position.z));
+        if (!ready || (it.autoRange > 0.0f && dist > it.autoRange))
+            return;
+        glm::vec4 box = it.autoNotIn;
+        if (p.position.x > box.x && p.position.x < box.y && p.position.z > box.z && p.position.z < box.w)
+            return;   // you're still inside the curtains, you wouldn't see it
+        if (it.autoSeeAngle > 0.0f)
+        {
+            glm::vec3 toIt = glm::normalize(o.position + glm::vec3(0.0f, AUTO_SEE_HEIGHT, 0.0f) - eye_pos(p));
+            float angle = glm::degrees(acos(glm::clamp(glm::dot(LookDir(p), toIt), -1.0f, 1.0f)));
+            if (angle > it.autoSeeAngle)
+                return;   // wait until you look at it
+        }
+        it.autoTimer = 0.0f;
+        it.startPosition = o.position;
+        it.startRotation = o.rotation;
+        if (it.sound != nullptr)
+            playSound(it.sound);
+    }
+
+    it.autoTimer += dt;
+    float a = glm::min(it.autoTimer / it.autoTime, 1.0f);
+    float f = ease(a, 0.0f, 1.0f);
+    if (it.autoFall)
+        f = a * a;
+    o.position = it.startPosition + it.autoMove * f;
+    o.rotation = it.startRotation + it.autoTurn * f;
+    if (it.carries >= 0)
+    {
+        // the specimen is inside the jar, same spot and size, so just copy it
+        sc.objects[it.carries].position = o.position;
+        sc.objects[it.carries].rotation = o.rotation;
+    }
+    if (a >= 1.0f)
+    {
+        markUsed(sc, it);
+        if (it.endSound != nullptr)
+            playSound(it.endSound);
+        // rebuilding the collision is slow, so only do it when something big moved far
+        if (glm::length(glm::vec2(it.autoMove.x, it.autoMove.z)) > REBUILD_MOVE && !it.autoHide)
+            collisionChanged = true;
+        if (it.autoHide)
+            o.visible = false;
+        if (it.revealObject >= 0)
+            sc.objects[it.revealObject].visible = true;
+    }
+}
+
+// everything that happens without pressing E. call every frame after updateInteraction
 void updateAutomatic(Scene& sc, const Player& p, float dt)
 {
-    spotLevel = 1.0f;   // a scene without a dead surgical lamp has its spotlight on
-    float lit = -1.0f;  // there is one event light: when two things call at once, the brighter one gets it
-    for (Interactable& it : sc.interactables)
+    spotLevel = 1.0f;   // the spotlight is on unless the surgical lamp says otherwise
+    float lit = -1.0f;
+    for (int i = 0; i < (int)sc.interactables.size(); i++)
     {
-        bool ready = (it.needs < 0 || sc.interactables[it.needs].storyDone) && storyReady(sc, it);
-        float glow = 0.0f;
-        // the surgical lamp only calls in the blackout: waits for it to reach the lamp, stops once the power is back
+        Interactable& it = sc.interactables[i];
+        bool ready = (it.needs < 0 || sc.interactables[it.needs].storyDone) && storyReady(sc, it)
+                     && (it.attractNeeds < 0 || sc.interactables[it.attractNeeds].used);
+
+        // the surgical lamp only blinks in the blackout (after BLACKOUT_LAMP_AT, until the power is back)
+        // and the panel only starts glowing when "I need some light." shows up
         bool held = it.attractSpot && (blackoutTime < BLACKOUT_LAMP_AT || blackoutRestore >= 0.0f);
         if (it.blackout && blackoutTime < BLACKOUT_MESSAGE_AT)
-            held = true;                // the panel starts glowing with "I need some light."
-        if (it.attract && !it.storyDone && !it.active && ready && !held && inter.active < 0 && sc.objects[it.objectIndex].visible)
-        {
-            // every attractPeriod seconds: two quick blinks of the object and its glow (or one slow
-            // swell, for attractPulse), with the sound
-            float before = it.attractTimer;
-            it.attractTimer = fmod(it.attractTimer + dt, it.attractPeriod);
-            if (it.attractTimer < before && it.attractSound != nullptr)
-                playSound(it.attractSound);
-            float t = it.attractTimer;
-            if (it.attractPulse)
-                glow = 0.5f - 0.5f * cos(2.0f * 3.14159265f * t / it.attractPeriod);
-            else
-                glow = (t < BLINK1_END || (t > BLINK2_START && t < BLINK2_END)) ? 1.0f : 0.0f;
-            if (it.attractObject >= 0)
-                sc.objects[it.attractObject].visible = glow > 0.5f;
-            if (it.attractStrength * glow >= lit)
-            {
-                lit = it.attractStrength * glow;
-                if (it.attractLight != glm::vec3(0.0f))
-                    eventLightPos = it.attractLight;
-                else
-                    eventLightPos = it.cameraTarget + EVENT_LIGHT_OFFSET * glm::normalize(it.cameraPosition - it.cameraTarget);
-                eventLightColor = it.attractColor;
-                eventLightStrength = lit;
-            }
-        }
-        else if (it.attract && it.storyDone && !it.active && it.attractTimer >= 0.0f)
-        {
-            // used now: switch the glow off for good
-            if (it.attractObject >= 0)
-                sc.objects[it.attractObject].visible = false;
-            if (inter.active < 0)
-                eventLightStrength = 0.0f;
-            it.attractTimer = -1.0f;
-        }
+            held = true;
+
+        float glow = updateAttract(sc, it, ready, held, dt, lit);
 
         if (it.attractSpot)
-        {
-            // the surgical lamp: dead at first (on while it spins), sputters in the blackout (blackout.h),
-            // then stays on once the power is back. The tint dims its glowing lenses along with the light.
-            if (it.active || blackoutRestore >= 0.0f)
-                spotLevel = 1.0f;
-            else if (ready && !held)
-                spotLevel = SPOT_BLINK_LEVEL + (1.0f - SPOT_BLINK_LEVEL) * glow;
-            else
-                spotLevel = 0.0f;
-            sc.objects[it.objectIndex].color = glm::vec3(glm::max(spotLevel, SPOT_DEAD_LEVEL));
-        }
+            updateSurgicalLamp(sc, it, ready, held, glow);
 
         if (it.automatic && !it.used && storyReady(sc, it))
         {
-            SceneObject& o = sc.objects[it.objectIndex];
-            if (it.autoTimer < 0.0f)
-            {
-                float dist = glm::length(glm::vec2(o.position.x - p.position.x, o.position.z - p.position.z));
-                if (!ready || (it.autoRange > 0.0f && dist > it.autoRange))
-                    continue;
-                glm::vec4 box = it.autoNotIn;
-                if (p.position.x > box.x && p.position.x < box.y && p.position.z > box.z && p.position.z < box.w)
-                    continue;                // e.g. still inside the curtains, where it can't be seen
-                if (it.autoSeeAngle > 0.0f)
-                {
-                    glm::vec3 toIt = glm::normalize(o.position + glm::vec3(0.0f, AUTO_SEE_HEIGHT, 0.0f) - eye_pos(p));
-                    if (glm::degrees(acos(glm::clamp(glm::dot(LookDir(p), toIt), -1.0f, 1.0f))) > it.autoSeeAngle)
-                        continue;            // wait until the player is looking, so they see it start
-                }
-                it.autoTimer = 0.0f;
-                it.startPosition = o.position;
-                it.startRotation = o.rotation;
-                if (it.sound != nullptr)
-                    playSound(it.sound);
-            }
-            it.autoTimer += dt;
-            float a = glm::min(it.autoTimer / it.autoTime, 1.0f);
-            float f = it.autoFall ? a * a : ease(a, 0.0f, 1.0f);
-            o.position = it.startPosition + it.autoMove * f;
-            o.rotation = it.startRotation + it.autoTurn * f;
-            if (it.carries >= 0)
-            {
-                // e.g. the specimen inside the jar: same spot and size, so it simply copies the jar
-                sc.objects[it.carries].position = o.position;
-                sc.objects[it.carries].rotation = o.rotation;
-            }
-            if (a >= 1.0f)
-            {
-                markUsed(sc, it);
-                if (it.endSound != nullptr)
-                    playSound(it.endSound);
-                // rebuilding the grid takes a moment, so only when something big moved across the floor
-                // (the tray, the wheelchair), not for the jar that broke or the specimen sliding a little
-                if (glm::length(glm::vec2(it.autoMove.x, it.autoMove.z)) > REBUILD_MOVE && !it.autoHide)
-                    collisionChanged = true;
-                if (it.autoHide)
-                    o.visible = false;
-                if (it.revealObject >= 0)
-                    sc.objects[it.revealObject].visible = true;
-            }
+            updateAutoMove(sc, it, p, ready, dt);
             continue;
         }
 
@@ -662,4 +745,24 @@ void updateAutomatic(Scene& sc, const Player& p, float dt)
             o.position = it.uprightPosition + glm::vec3(0.0f, it.knockLift * f, 0.0f);
         }
     }
+}
+
+// The first thing to do in the lobby is look at the TV: until the player has used it, a hint comes up
+// a few seconds in, and again every so often (the lobby only: scene 0, its TV is interactable 5).
+float hintTimer = 0.0f;
+void updateHint(Scene& sc, int sceneIndex, float dt)
+{
+    const int TV = 5;
+    if (sceneIndex != 0 || TV >= (int)sc.interactables.size() || sc.interactables[TV].used)
+        return;
+    int found = sc.interactables[TV].attractUntil;   // the player went straight to the surgery door: no need
+    if (found >= 0 && sc.interactables[found].used)
+        return;
+    if (inter.active >= 0 || shownMessage != nullptr)
+        return;                          // not over an interaction or another message
+    float before = hintTimer;
+    hintTimer += dt;
+    float next = before < HINT_FIRST ? HINT_FIRST : HINT_FIRST + HINT_REPEAT * (floor((before - HINT_FIRST) / HINT_REPEAT) + 1.0f);
+    if (hintTimer >= next)
+        showMessage(msgTvHint);
 }

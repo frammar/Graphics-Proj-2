@@ -162,7 +162,7 @@ void draw_scene(Scene& sc, Shader& shader)
         // the object you can press E on glows at its edges, pulsing slowly
         shader.setFloat("highlight", i == highlighted ? HIGHLIGHT_PULSE_MIN + HIGHLIGHT_PULSE_AMOUNT * sin((float)glfwGetTime() * HIGHLIGHT_PULSE_SPEED) : 0.0f);
         shader.setVec3("tint", tint);
-        shader.setFloat("emissiveLevel", flicker * (o.ownPower ? 1.0f : roomPower));   // glows die in the blackout
+        shader.setFloat("emissiveLevel", o.glow * flicker * (o.ownPower ? 1.0f : roomPower));   // glows die in the blackout
         shader.setMat4("model", makeModelMat(o));
         o.model->Draw(shader);
     }
@@ -230,6 +230,8 @@ int main() {
         updateInteraction(scenes[curScene], deltaTime);
         updateAutomatic(scenes[curScene], player, deltaTime);
         updateBlackout(scenes[curScene], deltaTime);
+        updateSigns(scenes[curScene], (float)glfwGetTime());
+        updateHint(scenes[curScene], curScene, deltaTime);
         updateSoundLoops(curScene, horrorOn, gameOverTime >= 0.0f);
         if (gameOverTime >= 0.0f && !horrorOn)
         {

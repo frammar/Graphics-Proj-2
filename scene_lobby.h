@@ -40,6 +40,7 @@ void buildLobby(Scene& s)
     Model* note2    = new Model("models/lobby/note_drawer/note_drawer.obj");
     Model* door    = new Model("models/lobby/surgery_door/surgery_door.obj");
     Model* frame   = new Model("models/lobby/surgery_door_frame/surgery_door_frame.obj");
+    Model* boards  = new Model("models/lobby/barricade/broken_planks.obj");
 
     // place them: model, position, rotation (degrees), scale
     // the first seven keep the original layout of the reception pack, so they line up with the room
@@ -69,6 +70,8 @@ void buildLobby(Scene& s)
     // The frame holds the "SURGERY" sign above the door.
     s.objects.push_back({ door,    glm::vec3(-0.475f, 0.0f, 4.51f), glm::vec3(0.0f),               glm::vec3(1.0f)   }); // 13
     s.objects.push_back({ frame,   glm::vec3( 0.0f,  0.0f,  4.53f), glm::vec3(0.0f),               glm::vec3(1.0f)   }); // 14
+    s.objects.back().flickerSign = true;   // its SURGERY sign is lit (and sputters now and then), so the door shows in the dark
+    s.objects.back().signLight = 11;       // the light in front of it (LOBBY_POINT_LIGHTS)
 
     // glass objects go last so they can be blended over everything behind them
     // against the -X wall near the entrance (clear of the magazine rack), its front (the model's -z) facing the room
@@ -86,6 +89,12 @@ void buildLobby(Scene& s)
     // drop ceiling under the room's ceiling: tile sections (two broken, their tiles fallen to the floor)
     // and dead light panels, all one model laid out in room coordinates
     s.objects.push_back({ ceiling,  glm::vec3(0.0f), glm::vec3(0.0f), glm::vec3(1.0f) }); // 21
+    // the other doors (the double doors in the corners of the +Z and -Z walls) are boarded up, so the
+    // surgery door is the only way on. One model ("Broken Wooden Planks", see its license.txt), placed four times; its planks face +z.
+    s.objects.push_back({ boards,   glm::vec3( 4.9f, 0.0f, -4.43f), glm::vec3(0.0f),               glm::vec3(1.0f) }); // 22
+    s.objects.push_back({ boards,   glm::vec3(-4.9f, 0.0f, -4.43f), glm::vec3(0.0f),               glm::vec3(1.0f) }); // 23
+    s.objects.push_back({ boards,   glm::vec3( 4.9f, 0.0f,  4.43f), glm::vec3(0.0f, 180.0f, 0.0f), glm::vec3(1.0f) }); // 24
+    s.objects.push_back({ boards,   glm::vec3(-4.9f, 0.0f,  4.43f), glm::vec3(0.0f, 180.0f, 0.0f), glm::vec3(1.0f) }); // 25
 
     // walking bounds, lights and start points: config.h, section 7
     s.minX = LOBBY_MIN_X;  s.maxX = LOBBY_MAX_X;
@@ -107,8 +116,8 @@ void buildLobby(Scene& s)
     // Interactable indices: 0 note, 1 vending machine, 2 torn note, 3 key, 4 drawer, 5 TV, 6 sign, 7 door,
     // 8 plant.
     // Always available (each resets): note, vending machine, drawer, TV, door (rattles while locked), plant.
-    // Their story parts wait for the step before (storyNeeds): the note only glows after the door was
-    // tried, the vending machine and the drawer only drop their item in the story's order.
+    // Their story parts wait for the step before: the note only glows after the door was tried
+    // (attractNeeds), the vending machine and the drawer only drop their item in the story's order (storyNeeds).
     // Each one: which object, range, view angle, camera spot, what the camera looks at,
     // animation, how long it plays, and how much it changes.
     // cameraTarget is the middle of the object: range and view angle are measured to it.
@@ -124,7 +133,7 @@ void buildLobby(Scene& s)
     noteI.duration = 3.0f;
     noteI.amount = glm::vec3(0.0f, 0.04f, 0.0f);
     noteI.sound = "sounds/paper.wav";
-    noteI.storyNeeds = 7;               // it calls the player after they tried the locked surgery door
+    noteI.attractNeeds = 7;             // it calls the player after they tried the locked surgery door (reading it before counts too)
     noteI.attract = true;               // then a soft warm glow swells over it, so it isn't missed on the counter
     noteI.attractPulse = true;
     noteI.attractPeriod = 2.0f;
@@ -229,6 +238,7 @@ void buildLobby(Scene& s)
     tvI.attractObject = 17;             // the "Go to the surgery room!" picture
     tvI.attractColor = tvI.flashColor;
     tvI.attractSound = "sounds/tv_blip.wav";
+    tvI.attractUntil = 7;               // trying the surgery door first: the TV has nothing left to point at
     s.interactables.push_back(tvI);
 
     // wet floor sign (rotation): it falls over on its own when the player walks past (no E needed);
