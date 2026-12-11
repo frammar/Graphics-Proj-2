@@ -1,0 +1,12 @@
+Model Information:
+* title:	Broken Wooden Planks
+* source:	https://sketchfab.com/3d-models/broken-wooden-planks-4bdcd4875e9140018e4349f0b16cd474
+* author:	Crazy0_0Cat (https://sketchfab.com/Crazy00Cat)
+
+Model License:
+* license type:	CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+* requirements:	Author must be credited. Commercial use is allowed.
+
+If you use this 3D model in your project be sure to copy paste this credit wherever you share it:
+This work is based on "Broken Wooden Planks" (https://sketchfab.com/3d-models/broken-wooden-planks-4bdcd4875e9140018e4349f0b16cd474) by Crazy0_0Cat (https://sketchfab.com/Crazy00Cat) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+Changes: converted from glTF to OBJ, stretched to fit the lobby double doors, texture resized to 1024 px.

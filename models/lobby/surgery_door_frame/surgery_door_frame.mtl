@@ -6,3 +6,4 @@ Ks 0.300000 0.300000 0.300000
 d 1.000000
 illum 2
 map_Kd surgery_door_frame_baseColor.png
+map_Ke surgery_door_frame_glow.png

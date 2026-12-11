@@ -3,20 +3,19 @@
 #include "scene.h"
 #include "config.h"
 
-// Scene 2: operating room.
-// The room is x -4.65..4.65, z -5.57..5.57, walls 3.4 high, door in the +Z wall.
-// Back-left corner: the operating group (machine, table, lamp) against the left wall,
-//                   closed off by curtains with a small gap the player can slip through.
-// Right side: oxygen tanks on the back wall, the sofa, then the recovery bed by the door facing the sofa.
-// Left wall: a double glass cabinet and a low cabinet.
+// Scene 2: the operating room.
+// The room goes from x -4.65 to 4.65 and z -5.57 to 5.57, the walls are 3.4 high and the door is on the +Z wall.
+// Back left corner: the operating table, machine and lamp, with curtains around them (there's a gap to walk through).
+// Right side: oxygen tanks, the sofa, and the bed by the door.
+// Left wall: the glass cabinet, a low cabinet and the electrical panel.
 //
 // The story ("Patient 7"): the surgery went wrong and the patient crawled off the table (the blood trail).
-// Each step only starts once the one before it is done:
-//   heart monitor beats on its own -> E: it flatlines -> the wheelchair rolls out by itself ->
-//   E: push it back, a PATIENT 7 wristband is left on the floor -> E: read it -> the surgical lamp
-//   starts flickering -> E: swing it, the specimen jar starts glowing green -> walking toward the jar,
-//   the food tray rolls across the door -> E: the jar falls and shatters, spilling the specimen ->
-//   E: it swells, then leaps at your face -> you are the zombie: GAME OVER.
+//   the heart monitor beats -> E: it flatlines -> the wheelchair rolls toward you by itself ->
+//   E: push it back and there's a wristband under it -> E: read it -> the power goes out (blackout.h),
+//   the surgical lamp flickers and buzzes -> E on the electrical panel: the power comes back and the
+//   specimen jar starts glowing -> walking to the jar, the food tray rolls in front of the door so you
+//   can't leave -> E: the jar falls and breaks -> E on the specimen: it grows, then jumps at your face ->
+//   you're a zombie now: GAME OVER.
 void buildSurgery(Scene& s)
 {
     // load each model once
@@ -131,12 +130,11 @@ void buildSurgery(Scene& s)
     s.playerStartYaw = SURGERY_PLAYER_START_YAW;
     s.gameStart = s.playerStart;
 
-    // ---- interactive objects: press E when close and looking at them ----
-    // Each one: which object, range, view angle, camera spot, what the camera looks at,
-    // animation, how long it plays, and how much it changes.
+    // the things you can press E on (and the ones that move by themselves).
+    // for each one: which object, how close you need to be, where the camera goes, the animation,
+    // how long it takes, how much it changes, and which step of the story it waits for.
 
-    // door (rotation): creaks open and the camera goes through it into the lobby
-    // (the locked door that needs the key is in the lobby)
+    // door: it opens and the camera goes through to the lobby
     Interactable doorI;
     doorI.objectIndex = 16;
     doorI.range = 0.85f;                // short: once the tray is across the doorway the player can't get this close
@@ -149,15 +147,14 @@ void buildSurgery(Scene& s)
     doorI.sound = "sounds/door_open.wav";
     s.interactables.push_back(doorI);
 
-    // Interactable indices: 0 door, 1 lamp, 2 monitor, 3 wheelchair, 4 wristband, 5 tray rolls across the
-    // door, 6 jar (falls on E), 7 specimen spills, 8 specimen (the end), 9 glass cabinet doors,
-    // 10 electrical panel, 11 wheelchair rolls at the player, 12 wheelchair pushed back.
-    // Always available (no story step needed, and each resets): lamp, monitor, wheelchair, glass cabinet,
-    // panel. The story: monitor -> the wheelchair rolls at the player -> pushing it back uncovers the
-    // wristband -> wristband (blackout) -> panel (power back) -> jar -> specimen.
+    // the order they're added in (needs / storyNeeds use these numbers):
+    //   0 door, 1 lamp, 2 monitor, 3 wheelchair, 4 wristband, 5 tray, 6 jar, 7 specimen spills out,
+    //   8 specimen (the end), 9 glass cabinet, 10 electrical panel, 11 wheelchair rolls to you,
+    //   12 wheelchair pushed back
+    // these work any time (and go back to normal after): lamp, monitor, wheelchair, glass cabinet, panel
 
-    // surgical lamp (rotation): E spins it two full turns (its light on while it spins), then it goes
-    // back to how it was. It flickers and buzzes in the blackout, until the panel brings the power back.
+    // surgical lamp (rotate): spins around twice with its light on. in the blackout it flickers and
+    // buzzes until the power is back
     Interactable lampI;
     lampI.objectIndex = 2;
     lampI.range = 2.6f;
@@ -168,6 +165,7 @@ void buildSurgery(Scene& s)
     lampI.duration = 4.0f;
     lampI.amount = glm::vec3(0.0f, 720.0f, 0.0f);
     lampI.sound = "sounds/lamp_spin.wav";
+    lampI.storyNeeds = 4;               // spinning it before the blackout doesn't stop its blackout flicker and buzz
     lampI.attract = true;
     lampI.attractPeriod = 1.3f;
     lampI.attractColor = glm::vec3(1.0f, 0.95f, 0.8f);
@@ -176,8 +174,8 @@ void buildSurgery(Scene& s)
     lampI.attractStrength = 0.0f;       // its sputter is its own spotlight; the room's one glow light is the panel's
     s.interactables.push_back(lampI);
 
-    // heart monitor (color): beats green by itself when you come in (the first thing to check);
-    // E: the screen flatlines, flashing a red flat line three times and lighting the corner red
+    // heart monitor (color): it beats green on its own so you notice it first.
+    // E: it flatlines, the red line flashes 3 times and lights the corner red
     Interactable monitorI;
     monitorI.objectIndex = 4;
     monitorI.range = 2.2f;
@@ -198,7 +196,7 @@ void buildSurgery(Scene& s)
     monitorI.attractLight = glm::vec3(0.65f, 1.3f, -4.7f);   // just in front of the screen
     s.interactables.push_back(monitorI);
 
-    // wheelchair (translation): E rolls it out a little and back (any time it isn't rolled out at you)
+    // wheelchair (translate): rolls out a bit and back. (when it has rolled at you, E pushes it back instead)
     Interactable wheelI;
     wheelI.objectIndex = 7;
     wheelI.range = 2.4f;
@@ -212,8 +210,8 @@ void buildSurgery(Scene& s)
     wheelI.sound = "sounds/wheelchair.wav";
     s.interactables.push_back(wheelI);
 
-    // wristband (picked up): it comes up off the floor into the player's view, label tilted toward them
-    // ("PATIENT 7 - SPECIMEN REMOVED"), stays a moment to be read, then it's gone into their pocket
+    // wristband (pickup): it comes up in front of the camera so you can read it
+    // ("PATIENT 7 - SPECIMEN REMOVED"), then it goes in your pocket. this starts the blackout
     Interactable wristI;
     wristI.objectIndex = 21;
     wristI.range = 1.6f;
@@ -229,8 +227,8 @@ void buildSurgery(Scene& s)
     wristI.sound = "sounds/paper.wav";
     s.interactables.push_back(wristI);
 
-    // on the way to the glowing jar, the food tray rolls across the room by itself and turns side-on
-    // in front of the door, so the player can't leave any more (the door's short range does the rest)
+    // food tray (moves by itself): when you walk to the jar it rolls in front of the door,
+    // so you can't get close enough to the door to leave anymore
     Interactable trayI;
     trayI.objectIndex = 12;
     trayI.automatic = true;
@@ -243,7 +241,7 @@ void buildSurgery(Scene& s)
     trayI.endSound = "sounds/tray_crash.wav";     // ...and it slams against the door frame
     s.interactables.push_back(trayI);
 
-    // specimen jar (E): glows green after the lamp; E tips it off the cabinet and it shatters on the floor
+    // specimen jar: glows green once the power is back. E: it falls off the cabinet and breaks
     Interactable jarI;
     jarI.objectIndex = 19;
     jarI.moveOnE = true;                // E: the camera watches it tip over, fall and smash, and the specimen crawl out
@@ -270,8 +268,7 @@ void buildSurgery(Scene& s)
     jarI.attractLight = glm::vec3(1.75f, 1.25f, 4.75f);   // just in front of the jar
     s.interactables.push_back(jarI);
 
-    // out of the broken glass, the specimen slides out, rises and rears back onto its body,
-    // its tentacled underside (the model's -y end) pointing straight at the camera
+    // the specimen slides out of the broken jar (by itself), with its tentacles toward you
     Interactable spillI;
     spillI.objectIndex = 14;
     spillI.automatic = true;
@@ -281,7 +278,7 @@ void buildSurgery(Scene& s)
     spillI.autoTime = 0.8f;
     s.interactables.push_back(spillI);
 
-    // specimen (scaling), the end: swells twice as if breathing, then leaps at the player's face
+    // specimen (scale), the ending: it grows twice like it's breathing, then jumps at your face
     Interactable specimenI;
     specimenI.objectIndex = 14;
     specimenI.range = 1.8f;
@@ -299,7 +296,7 @@ void buildSurgery(Scene& s)
     specimenI.sound = "sounds/specimen.wav";
     s.interactables.push_back(specimenI);
 
-    // glass cabinet (rotation): both doors swing open on their hinges, stay open a moment and close
+    // glass cabinet (rotate): both doors open, stay open for a moment, then close
     Interactable cabinetI;
     cabinetI.objectIndex = 26;          // right door; the left one is its partner and opens the other way
     cabinetI.range = 2.2f;
@@ -315,8 +312,8 @@ void buildSurgery(Scene& s)
     cabinetI.sound = "sounds/cabinet_creak.wav";
     s.interactables.push_back(cabinetI);
 
-    // electrical panel (color): E flicks the breaker: the room's lights go off and flicker back on.
-    // Reading the wristband kills the power (blackout.h); then E brings it back for good.
+    // electrical panel (color): E turns the lights off and back on. in the blackout (after the
+    // wristband) it turns the power back on for good
     Interactable panelI;
     panelI.objectIndex = 27;
     panelI.range = 1.8f;
@@ -329,7 +326,7 @@ void buildSurgery(Scene& s)
     panelI.sound = "sounds/panel_switch.wav";
     panelI.storyNeeds = 4;              // the blackout comes after reading the wristband
     panelI.blackout = true;
-    panelI.attract = true;              // a soft amber glow swells over it (like the notes), so the player knows where to go
+    panelI.attract = true;              // a soft orange glow in the blackout so you know where to go
     panelI.attractPulse = true;
     panelI.attractPeriod = 2.0f;
     panelI.attractColor = glm::vec3(1.0f, 0.6f, 0.2f);
@@ -337,8 +334,8 @@ void buildSurgery(Scene& s)
     panelI.attractLight = glm::vec3(-4.3f, 1.6f, 0.0f);   // just in front of the panel
     s.interactables.push_back(panelI);
 
-    // once the patient flatlines, the wheelchair rolls on its own from the +X wall toward the player,
-    // stopping in the open. It waits until the player is out of the curtains and looking its way.
+    // after the flatline the wheelchair rolls toward you by itself. it waits until you're out of
+    // the curtains and looking at it, so you actually see it move
     Interactable wheelRollI;
     wheelRollI.objectIndex = 7;
     wheelRollI.automatic = true;
@@ -350,8 +347,8 @@ void buildSurgery(Scene& s)
     wheelRollI.sound = "sounds/wheelchair.wav";
     s.interactables.push_back(wheelRollI);
 
-    // wheelchair pushed back (translation): E pushes it back to its place; the patient's wristband
-    // was under it, left on the floor
+    // wheelchair pushed back (translate): it goes back to its spot and the wristband is on the
+    // floor where it was. the camera looks down at it
     Interactable wheelBackI;
     wheelBackI.objectIndex = 7;
     wheelBackI.range = 2.8f;
