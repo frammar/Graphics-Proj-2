@@ -88,6 +88,8 @@ uniform float highlightBase;
 uniform float highlightRim;
 uniform float shadowBias;         // shadow acne offset (shadows.h)
 uniform float shadowMinBias;
+uniform vec3 cutPoint;
+uniform float lowWall;
 
 vec3 CalcDirLight(DirLight light, vec3 normal, vec3 viewDir, vec3 color);
 vec3 CalcPointLight(PointLight light, vec3 normal, vec3 fragPos, vec3 viewDir, vec3 color);
@@ -96,6 +98,14 @@ float CalcShadow(vec3 normal, vec3 lightDir);
 
 void main()
 {
+    if (FragPos.y > cutPoint.y)
+        discard;
+    vec3 wall = cutPoint;
+    if (FragPos.y > 1.2)
+        wall -= vec3(0.15);
+    if (FragPos.y > lowWall && (FragPos.x > wall.x || FragPos.z > wall.z))
+        discard;
+
     vec4 texColor = texture(material.texture_diffuse1, TexCoords);
     // skip see-through pixels (e.g. around the bloody handprint) so only the print is drawn
     if (texColor.a < (seeThrough == 1 ? 0.01 : 0.1))

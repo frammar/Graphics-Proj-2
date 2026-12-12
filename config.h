@@ -128,9 +128,19 @@ const float TP_HEAD_MARGIN = 0.1f;        // extra room kept above the head
 // =====================================================================================
 //  5. OVERVIEW VIEWS (Top / Front / Side buttons)
 // =====================================================================================
-const float CAM_OUTSIDE = 1.0f;           // how far outside the room the orthographic cameras sit
-const float WALL_CUT = 0.25f;             // how far into the room the near plane cuts (removes the nearest wall/ceiling)
-const float VIEW_FAR_EXTRA = 1.0f;        // the far plane reaches this far past the room
+const float VIEW_TILT = 38.0f;
+const float VIEW_FOV = 28.0f;
+const float VIEW_MARGIN = 1.03f;
+const float VIEW_SHIFT = 0.07f;
+const glm::vec2 WALL_CUTS[2] = { glm::vec2(5.35f, 4.3f), glm::vec2(4.6f, 5.52f) };
+const float CEILING_CUT = 0.3f;
+const float LOW_WALL = 0.25f;
+const float GROUND_SIZE = 40.0f;
+const float GROUND_Y = -0.05f;
+const glm::vec3 GROUND_TINT = glm::vec3(2.6f, 2.5f, 2.4f);
+const float VIEW_PLAYER_TINT = 6.0f;
+const float VIEW_FLASH_BOOST = 4.0f;
+const float VIEW_FLASH_DOWN = 0.5f;
 const float EMPTY_ROOM_HEIGHT = 3.0f;     // height used if a scene has no models
 
 

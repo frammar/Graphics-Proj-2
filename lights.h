@@ -127,10 +127,11 @@ void setLights(Shader& s, const Scene& sc, int sceneIndex, glm::vec3 viewPos, gl
 // Call after setLights, with the camera's position and forward direction.
 void setFlashlight(Shader& s, glm::vec3 camPos, glm::vec3 camFront)
 {
-    // a warm white torch beam; off when switched off with F, and in the overview views
-    // (there the camera is outside the room, so a beam from it would look wrong)
+    // a warm white torch beam; off when switched off with F
     glm::vec3 beam = FLASH_COLOR * FLASH_STRENGTH * flashFlicker * flashPower;
-    if (!flashlightOn || overviewView)
+    if (overviewView)
+        beam *= VIEW_FLASH_BOOST;
+    if (!flashlightOn)
         beam = glm::vec3(0.0f);
 
     // start a little below the eyes, like a torch held at the chest
