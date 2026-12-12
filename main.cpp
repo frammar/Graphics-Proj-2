@@ -22,7 +22,7 @@
 #include "blackout.h"
 #include "ui.h"
 
-float deltaTime = 0.0f, last_frame = 0.0f;
+float deltaTime = 0.0f, lastFrame = 0.0f;
 
 Scene scenes[2];
 CollisionGrid grids[2];
@@ -69,20 +69,23 @@ void processInput(GLFWwindow* window)
     if (inter.active >= 0)
         return;
 
-    int f = 0, s = 0;
-    if (glfwGetKey(window, KEY_FORWARD) == GLFW_PRESS) f += 1;
-    if (glfwGetKey(window, KEY_BACK) == GLFW_PRESS) f -= 1;
-    if (glfwGetKey(window, KEY_RIGHT) == GLFW_PRESS) s += 1;
-    if (glfwGetKey(window, KEY_LEFT) == GLFW_PRESS) s -= 1;
-    move_player(player, f, s, deltaTime, grids[curScene]);
+    int forward = 0, side = 0;
+    if (glfwGetKey(window, KEY_FORWARD) == GLFW_PRESS) forward += 1;
+    if (glfwGetKey(window, KEY_BACK) == GLFW_PRESS) forward -= 1;
+    if (glfwGetKey(window, KEY_RIGHT) == GLFW_PRESS) side += 1;
+    if (glfwGetKey(window, KEY_LEFT) == GLFW_PRESS) side -= 1;
+
+    move_player(player, forward, side, deltaTime, grids[curScene]);
     keepInside(player, scenes[curScene]);
 
-    int turnYaw = 0, turn_pitch = 0;
-    if (glfwGetKey(window, KEY_TURN_RIGHT) == GLFW_PRESS) turnYaw += 1;
-    if (glfwGetKey(window, KEY_TURN_LEFT) == GLFW_PRESS) turnYaw -= 1;
-    if (glfwGetKey(window, KEY_LOOK_UP) == GLFW_PRESS) turn_pitch += 1;
-    if (glfwGetKey(window, KEY_LOOK_DOWN) == GLFW_PRESS) turn_pitch -= 1;
-    TurnPlayer(player, turnYaw, turn_pitch, deltaTime);
+
+    int yawDir = 0, pitchDir = 0;
+    if (glfwGetKey(window, KEY_TURN_RIGHT) == GLFW_PRESS) yawDir += 1;
+    if (glfwGetKey(window, KEY_TURN_LEFT) == GLFW_PRESS) yawDir -= 1;
+    if (glfwGetKey(window, KEY_LOOK_UP) == GLFW_PRESS) pitchDir += 1;
+    if (glfwGetKey(window, KEY_LOOK_DOWN) == GLFW_PRESS) pitchDir -= 1;
+
+    TurnPlayer(player, yawDir, pitchDir, deltaTime);
 }
 
 void key_callback(GLFWwindow* window, int key, int scancode, int action, int mods)
@@ -130,40 +133,54 @@ void framebufferSizeCallback(GLFWwindow* window, int width, int height)
 
 glm::mat4 makeModelMat(const SceneObject& obj)
 {
-    glm::mat4 m = glm::mat4(1.0f);
-    m = glm::translate(m, obj.position);
-    m = glm::rotate(m, glm::radians(obj.rotation.x), glm::vec3(1.0f, 0.0f, 0.0f));
-    m = glm::rotate(m, glm::radians(obj.rotation.y), glm::vec3(0.0f, 1.0f, 0.0f));
-    m = glm::rotate(m, glm::radians(obj.rotation.z), glm::vec3(0.0f, 0.0f, 1.0f));
-    m = glm::scale(m, obj.scale);
-    return m;
+    glm::mat4 modelMat = glm::mat4(1.0f);
+
+    modelMat = glm::translate(modelMat, obj.position);
+    modelMat = glm::rotate(modelMat, glm::radians(obj.rotation.x), glm::vec3(1.0f, 0.0f, 0.0f));
+    modelMat = glm::rotate(modelMat, glm::radians(obj.rotation.y), glm::vec3(0.0f, 1.0f, 0.0f));
+    modelMat = glm::rotate(modelMat, glm::radians(obj.rotation.z), glm::vec3(0.0f, 0.0f, 1.0f));
+
+    modelMat = glm::scale(modelMat, obj.scale);
+
+
+    return modelMat;
 }
 
-void draw_scene(Scene& sc, Shader& shader)
+
+void draw_scene(Scene& scene, Shader& shader)
 {
     // glass (see-through meshes) blends over what is behind it; opaque meshes have alpha 1
     glEnable(GL_BLEND);
     glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
     int activeObj = -1;
     if (inter.active >= 0)
-        activeObj = sc.interactables[inter.active].objectIndex;
+        activeObj = scene.interactables[inter.active].objectIndex;
 
-    for (int i = 0; i < (int)sc.objects.size(); i++)
+    for (int i = 0; i < (int)scene.objects.size(); i++)
     {
-        SceneObject& o = sc.objects[i];
-        if (o.model == nullptr || !o.visible)
+        SceneObject& obj = scene.objects[i];
+        if (obj.model == nullptr || !obj.visible)
             continue;
 
         // tint: the object's color, darkened by the interaction fades, brighter if it can be interacted with
-        glm::vec3 tint = o.color * (1.0f - inter.screenFade);
+        glm::vec3 tint = obj.color * (1.0f - inter.screenFade);
         if (i != activeObj)
             tint *= 1.0f - inter.worldFade;
         // the object you can press E on glows at its edges, pulsing slowly
-        shader.setFloat("highlight", i == highlighted ? HIGHLIGHT_PULSE_MIN + HIGHLIGHT_PULSE_AMOUNT * sin((float)glfwGetTime() * HIGHLIGHT_PULSE_SPEED) : 0.0f);
+        float highlightAmount = 0.0f;
+        if (i == highlighted)
+            highlightAmount = HIGHLIGHT_PULSE_MIN + HIGHLIGHT_PULSE_AMOUNT * sin((float)glfwGetTime() * HIGHLIGHT_PULSE_SPEED);
+        shader.setFloat("highlight", highlightAmount);
+
         shader.setVec3("tint", tint);
-        shader.setFloat("emissiveLevel", o.glow * flicker * (o.ownPower ? 1.0f : roomPower));   // glows die in the blackout
-        shader.setMat4("model", makeModelMat(o));
-        o.model->Draw(shader);
+
+        float power = roomPower;   // glows die in the blackout
+        if (obj.ownPower)
+            power = 1.0f;
+        shader.setFloat("emissiveLevel", obj.glow * flicker * power);
+
+        shader.setMat4("model", makeModelMat(obj));
+        obj.model->Draw(shader);
     }
 }
 
@@ -204,6 +221,7 @@ int main() {
 
     buildLobby(scenes[0]);
     buildSurgery(scenes[1]);
+
     buildCollisionGrid(grids[0], scenes[0]);
     buildCollisionGrid(grids[1], scenes[1]);
     initHorror(scenes);
@@ -211,15 +229,17 @@ int main() {
     player.model = new Model(PLAYER_MODEL);
     player.position = scenes[curScene].gameStart;     // the game begins walking in through the lobby's entrance
     player.yaw = scenes[curScene].gameStartYaw;
+
     computeRoomBox(rooms[0], scenes[0]);
     computeRoomBox(rooms[1], scenes[1]);
 
-    last_frame = (float)glfwGetTime();
+
+    lastFrame = (float)glfwGetTime();
 
     while (!glfwWindowShouldClose(window)) {
-        float now = (float)glfwGetTime();
-        deltaTime = now - last_frame;
-        last_frame = now;
+        float currentTime = (float)glfwGetTime();
+        deltaTime = currentTime - lastFrame;
+        lastFrame = currentTime;
         cameraGrid = &grids[curScene];   // the third-person camera avoids this scene's furniture (player.h)
 
         processInput(window);
@@ -270,15 +290,21 @@ int main() {
 
         ourShader.use();
 
-        float aspect = (fb_h > 0) ? (float)fbW / (float)fb_h : 1.0f;
+
+        float aspect = 1.0f;
+        if (fb_h > 0)
+            aspect = (float)fbW / (float)fb_h;
+
         glm::mat4 Projection = glm::perspective(glm::radians(FOV_deg), aspect, NEAR_PLANE, FAR_PLANE);
         updateThirdPersonCam(player, sc, deltaTime);   // glide the shoulder camera (player.h)
         glm::mat4 view = PlayerView(player, sc);
+
         if (viewMode != VIEW_PERSP && inter.active < 0)
             viewButtonCamera(rooms[curScene], view, Projection);
         if (inter.active >= 0)
             view = glm::lookAt(inter.eye, inter.target, glm::vec3(0.0f, 1.0f, 0.0f));
         view = horrorShake() * view;   // camera shake (does nothing when horror is off)
+
 
         ourShader.setMat4("projection", Projection);
         ourShader.setMat4("view", view);
