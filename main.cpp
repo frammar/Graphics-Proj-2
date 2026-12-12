@@ -218,6 +218,7 @@ int main() {
 
     initMessages();
     initButtons();
+    initGround();
 
     buildLobby(scenes[0]);
     buildSurgery(scenes[1]);
@@ -300,7 +301,7 @@ int main() {
         glm::mat4 view = PlayerView(player, sc);
 
         if (viewMode != VIEW_PERSP && inter.active < 0)
-            viewButtonCamera(rooms[curScene], view, Projection);
+            viewButtonCamera(rooms[curScene], aspect, view, Projection);
         if (inter.active >= 0)
             view = glm::lookAt(inter.eye, inter.target, glm::vec3(0.0f, 1.0f, 0.0f));
         view = horrorShake() * view;   // camera shake (does nothing when horror is off)
@@ -316,14 +317,28 @@ int main() {
         glm::vec3 camFront = -glm::vec3(invView[2]);
         overviewView = (viewMode != VIEW_PERSP && inter.active < 0);   // Top/Front/Side: no darkness
         setLights(ourShader, sc, curScene, camPos, eye_pos(player));
-        setFlashlight(ourShader, camPos, camFront);                     // F: torch from the camera
+        if (overviewView)
+            setFlashlight(ourShader, eye_pos(player), glm::normalize(LookDir(player) - glm::vec3(0.0f, VIEW_FLASH_DOWN, 0.0f)));
+        else
+            setFlashlight(ourShader, camPos, camFront);                 // F: torch from the camera
         setScreenEffects(ourShader, fbW, fb_h, (float)glfwGetTime());   // vignette, grey colors, grain
         useShadowMap(ourShader, lightSpace);
 
+        setRoomCut(ourShader, rooms[curScene], WALL_CUTS[curScene], false);
+        if (overviewView)
+        {
+            drawGround(ourShader);
+            setRoomCut(ourShader, rooms[curScene], WALL_CUTS[curScene], true);
+        }
+
         draw_scene(scenes[curScene], ourShader);
+        setRoomCut(ourShader, rooms[curScene], WALL_CUTS[curScene], false);
+
         if ((player.thirdPerson || viewMode != VIEW_PERSP) && inter.active < 0)
         {
             ourShader.setVec3("tint", glm::vec3(1.0f - inter.screenFade));
+            if (overviewView)
+                ourShader.setVec3("tint", glm::vec3(VIEW_PLAYER_TINT * (1.0f - inter.screenFade)));
             ourShader.setFloat("highlight", 0.0f);
             ourShader.setFloat("flashlightOnThis", 0.0f);   // the torch comes from behind him: don't light his back
             drawPlayer(player, ourShader);
