@@ -25,8 +25,8 @@
 float deltaTime = 0.0f, last_frame = 0.0f;
 
 Scene scenes[2];
-CollisionGrid grids[2];    // which floor cells each scene's models block (see collision.h)
-RoomBox rooms[2];          // box around each scene, used to frame the view buttons' cameras (see views.h)
+CollisionGrid grids[2];
+RoomBox rooms[2];
 int curScene = START_SCENE;   // the scene the game starts in (config.h)
 
 Player player;
@@ -111,7 +111,6 @@ void key_callback(GLFWwindow* window, int key, int scancode, int action, int mod
 
     if (inter.active >= 0) return;   // no camera switch in the middle of an interaction
 
-    // view buttons: 3 top, 4 front, 5 side, 6 perspective (the player's view; again = first/third person)
     if (key == KEY_VIEW_TOP)   pressViewButton(VIEW_TOP, player);
     if (key == KEY_VIEW_FRONT) pressViewButton(VIEW_FRONT, player);
     if (key == KEY_VIEW_SIDE)  pressViewButton(VIEW_SIDE, player);
@@ -215,8 +214,6 @@ int main() {
     computeRoomBox(rooms[0], scenes[0]);
     computeRoomBox(rooms[1], scenes[1]);
 
-    // start the frame timer now, not at 0: loading takes a few seconds, and the first
-    // deltaTime would otherwise be that long, making the player jump (even through objects)
     last_frame = (float)glfwGetTime();
 
     while (!glfwWindowShouldClose(window)) {
@@ -277,7 +274,6 @@ int main() {
         glm::mat4 Projection = glm::perspective(glm::radians(FOV_deg), aspect, NEAR_PLANE, FAR_PLANE);
         updateThirdPersonCam(player, sc, deltaTime);   // glide the shoulder camera (player.h)
         glm::mat4 view = PlayerView(player, sc);
-        // Top, Front or Side is on: use its camera instead (an interaction still uses its own camera)
         if (viewMode != VIEW_PERSP && inter.active < 0)
             viewButtonCamera(rooms[curScene], view, Projection);
         if (inter.active >= 0)
@@ -299,8 +295,6 @@ int main() {
         useShadowMap(ourShader, lightSpace);
 
         draw_scene(scenes[curScene], ourShader);
-        // the player model is hidden while an interaction has the camera, so it never blocks the object.
-        // It is drawn in third person and in the Top, Front and Side views, so you can see it move there.
         if ((player.thirdPerson || viewMode != VIEW_PERSP) && inter.active < 0)
         {
             ourShader.setVec3("tint", glm::vec3(1.0f - inter.screenFade));

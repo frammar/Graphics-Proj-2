@@ -2,8 +2,6 @@
 
 // The on-screen controls button and list (C), drawn on top of the game as textured squares,
 // like the 2D sprites in LearnOpenGL's Breakout chapter.
-// They use an orthographic projection in pixels: glm::ortho(0, width, 0, height) makes
-// (0, 0) the bottom-left corner of the window and (width, height) the top-right one.
 // The button is drawn red while the list is open.
 // (The views themselves are still switched with 3, 4, 5 and 6, see views.h.)
 
@@ -12,15 +10,15 @@
 #include <glm/glm.hpp>
 #include <glm/gtc/matrix_transform.hpp>
 #include "shader.h"
-#include "model.h"        // TextureFromFile, stb_image
+#include "model.h"
 #include "views.h"
 #include "config.h"
 
 struct Button
 {
-    const char* file;             // picture in textures/ui
+    const char* file;
     unsigned int texture = 0;
-    int width = 0, height = 0;    // picture size in pixels (keeps its shape on screen)
+    int width = 0, height = 0;
 };
 
 // the controls list on the right (C): its button in the top-right corner, and the list under it
@@ -39,12 +37,10 @@ void loadPicture(Button& b)
     b.texture = TextureFromFile(b.file, "textures/ui");
 }
 
-// Call once, after the OpenGL context exists.
 void initButtons()
 {
     uiShader = new Shader("shaders/ui.vert", "shaders/ui.frag");
 
-    // a 1 x 1 square: x, y (position, bottom-left at 0,0) and u, v (texture; v = 0 is the top row of the picture)
     float quad[] = {
         0.0f, 0.0f,  0.0f, 1.0f,
         1.0f, 0.0f,  1.0f, 1.0f,
@@ -85,8 +81,8 @@ void drawButtons(int screenW, int screenH)
     float h = screenH * BUTTON_HEIGHT;   // button height: part of the window
     float gap = h * BUTTON_GAP;          // space around the button and the list
 
-    glDisable(GL_DEPTH_TEST);     // always in front of the 3D scene
-    glEnable(GL_BLEND);           // the dark background is a little see-through
+    glDisable(GL_DEPTH_TEST);
+    glEnable(GL_BLEND);
     glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
 
     uiShader->use();
