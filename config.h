@@ -1,21 +1,6 @@
 #pragma once
 
-// =====================================================================================
-//  config.h - every tunable number of the game in one place.
-//
-//  Change a value here and rebuild; the code reads it from here instead of having the
-//  number written inside the function. Nothing in this file is logic, only settings.
-//
-//  What is NOT here, on purpose:
-//    - the layout of each room (which model goes where, and each interactable's own
-//      camera spot / range / animation): that is the level itself, in scene_lobby.h and
-//      scene_surgery.h. Default values for interactables are here (INTERACT_DEFAULT_...).
-//    - which objects move in horror mode (the list in initHorror, horror.h).
-//    - camera.h: the LearnOpenGL camera class, not used by the game.
-//
-//  Shader values (vignette, grain, rim glow, shadow bias...) are sent to the shaders as
-//  uniforms every frame, so they are changed here too.
-// =====================================================================================
+// every setting of the game in one place; room layouts are in scene_lobby.h and scene_surgery.h
 
 #include <vector>
 #include <glad/glad.h>       // must come before GLFW
@@ -24,10 +9,7 @@
 
 const float TWO_PI = 6.2832f;   // one full circle in radians (used for waves that repeat every N seconds)
 
-
-// =====================================================================================
-//  1. WINDOW AND RENDERING
-// =====================================================================================
+// 1. Window and rendering
 const int   WINDOW_WIDTH  = 1280;
 const int   WINDOW_HEIGHT = 720;
 const char* const WINDOW_TITLE = "Abandoned Hospital";
@@ -39,10 +21,7 @@ const float FOV_deg = 45.0f;              // field of view of the player's camer
 const float NEAR_PLANE = 0.1f;
 const float FAR_PLANE = 100.0f;
 
-
-// =====================================================================================
-//  2. CONTROLS (GLFW key codes)
-// =====================================================================================
+// 2. Controls (GLFW key codes)
 // movement and looking (held down)
 const int KEY_QUIT          = GLFW_KEY_ESCAPE;
 const int KEY_FORWARD       = GLFW_KEY_W;
@@ -72,10 +51,7 @@ const int KEY_THIRD_PERSON  = GLFW_KEY_P;
 const int KEY_SHADOWS       = GLFW_KEY_O;
 const int KEY_CONTROLS      = GLFW_KEY_C;   // shows / hides the list of controls
 
-
-// =====================================================================================
-//  3. PLAYER
-// =====================================================================================
+// 3. Player
 const char* const PLAYER_MODEL = "models/player/security_guard/security_guard.obj";
 const int   START_SCENE = 0;              // 0 = lobby, 1 = surgery
 const float PLAYER_SPEED = 2.5f;          // walking speed, units per second
@@ -94,10 +70,7 @@ const float STEP_BOB = 0.012f;            // walking: up and down per step, metr
 const float STEP_SWAY = 0.008f;           // walking: sideways shift, metres
 const float STEP_LEAN = 0.6f;             // walking: sideways lean, degrees
 
-
-// =====================================================================================
-//  4. THIRD-PERSON CAMERA
-// =====================================================================================
+// 4. Third-person camera
 const float tp_min_pitch = -35.0f, TP_MAX_PITCH = 25.0f;   // low enough to see the floor; lower pushes the camera into the ceiling
 
 // over-the-shoulder camera (the one in use)
@@ -124,10 +97,7 @@ const float min_behind = 0.25f;
 const float TP_PULL_STEP = 0.05f;         // how far it moves in per step when it is outside the room
 const float TP_HEAD_MARGIN = 0.1f;        // extra room kept above the head
 
-
-// =====================================================================================
-//  5. OVERVIEW VIEWS (Top / Front / Side buttons)
-// =====================================================================================
+// 5. Overview views (Top / Front / Side buttons)
 const float VIEW_TILT = 38.0f;
 const float VIEW_FOV = 28.0f;
 const float VIEW_MARGIN = 1.03f;
@@ -143,20 +113,14 @@ const float VIEW_FLASH_BOOST = 4.0f;
 const float VIEW_FLASH_DOWN = 0.5f;
 const float EMPTY_ROOM_HEIGHT = 3.0f;     // height used if a scene has no models
 
-
-// =====================================================================================
-//  6. COLLISION
-// =====================================================================================
+// 6. Collision
 const float CELL_SIZE = 0.05f;            // each cell is 5 cm x 5 cm
 const float BODY_BOTTOM = 0.15f;          // anything lower than this is stepped over
 const float BODY_TOP = 1.8f;              // anything higher than this is above the head
 const float PLAYER_RADIUS = 0.25f;        // size of the player's circle on the floor
 
-
-// =====================================================================================
-//  7. SCENES (room-wide settings; object placement stays in scene_lobby.h / scene_surgery.h)
-// =====================================================================================
-// ---- lobby (scene 0) ----
+// 7. Scenes (room-wide settings; object placement stays in scene_lobby.h / scene_surgery.h)
+// lobby (scene 0)
 // the player can't walk past these (the walls minus about the player's width)
 const float LOBBY_MIN_X = -5.7f, LOBBY_MAX_X = 5.7f;
 const float LOBBY_MIN_Z = -4.3f, LOBBY_MAX_Z = 4.3f;
@@ -182,14 +146,14 @@ const float     LOBBY_PLAYER_START_YAW = -90.0f;                    // facing in
 const glm::vec3 LOBBY_GAME_START = glm::vec3(4.95f, 0.0f, -4.0f);   // the game begins at the front entrance...
 const float     LOBBY_GAME_START_YAW = 135.0f;                      // ...looking in at the desk
 
-// ---- surgery (scene 1) ----
+// surgery (scene 1)
 const float SURGERY_MIN_X = -4.3f, SURGERY_MAX_X = 4.3f;
 const float SURGERY_MIN_Z = -5.2f, SURGERY_MAX_Z = 5.2f;
 // the four wall lamps
 const std::vector<glm::vec3> SURGERY_POINT_LIGHTS = {
     glm::vec3(-4.6f, 3.1f, -1.86f), glm::vec3(-4.6f, 3.1f, 1.86f),
     glm::vec3( 4.6f, 3.1f, -1.86f), glm::vec3( 4.6f, 3.1f, 1.86f),
-    // the ceiling light panels (surgery_ceiling.obj), just under each one
+    // just under each ceiling light panel (surgery_ceiling.obj)
     glm::vec3(-3.36f, 3.2f, -2.44f), glm::vec3(-3.36f, 3.2f, 2.44f), glm::vec3(-0.92f, 3.2f, 0.0f),
     glm::vec3(-0.92f, 3.2f,  4.88f), glm::vec3( 1.52f, 3.2f, -2.44f), glm::vec3( 1.52f, 3.2f, 4.88f),
     glm::vec3( 3.96f, 3.2f,  0.0f),  glm::vec3( 3.96f, 3.2f, -4.88f)
@@ -199,12 +163,9 @@ const glm::vec3 SURGERY_SPOT_POS = glm::vec3(-1.5f, 2.8f, -3.62f);  // the surgi
 const glm::vec3 SURGERY_SPOT_DIR = glm::vec3(0.0f, -1.0f, 0.0f);
 const glm::vec3 SURGERY_PLAYER_START = glm::vec3(0.0f, 0.0f, 4.5f); // just inside the door, facing into the room (-z)
 const float     SURGERY_PLAYER_START_YAW = -90.0f;
-const float SURGERY_FLOOR_Y = 0.021f;     // height of the surgery floor tiles (the specimen grows up from here)
+const float SURGERY_FLOOR_Y = 0.021f;     // height of the surgery floor tiles, so things rest on them instead of sinking in
 
-
-// =====================================================================================
-//  8. LIGHTS
-// =====================================================================================
+// 8. Lights
 const int MAX_POINT_LIGHTS = 16;          // must match MAX_POINT_LIGHTS in lighting.frag
 
 // starting state of the light keys
@@ -251,12 +212,11 @@ glm::vec3 spotColors[NUM_SPOT_COLORS] = {
     glm::vec3(0.4f, 1.0f, 0.4f),    // sickly green
     glm::vec3(0.4f, 0.6f, 1.0f)     // cold blue
 };
-// cone of each scene's spotlight: full brightness inside the inner angle, faded out by the outer one.
-// The lobby's stays narrow so it lights the desk middle and not the note on the counter.
+// each scene's spotlight cone, full inside the inner angle and gone by the outer (the lobby's is narrow to miss the counter note)
 float sceneSpotInner[2] = { 18.0f, 22.0f };
 float sceneSpotOuter[2] = { 25.0f, 32.0f };
-float sceneSpotStrength[2] = { 1.0f, 1.8f };   // lobby desk lamp, surgical lamp (a strong operating light)
-const float SPOT_DEAD_LEVEL = 0.15f;      // the surgical lamp when it's off: its lenses are still this bright
+float sceneSpotStrength[2] = { 1.0f, 1.8f };   // lobby desk lamp, surgical lamp
+const float SPOT_DEAD_LEVEL = 0.15f;      // how bright the surgical lamp's lenses look when it's off
 const float SPOT_BLINK_LEVEL = 0.25f;     // the surgical lamp between its blinks
 
 // lobby: the lit SURGERY sign and the TV hint
@@ -268,25 +228,25 @@ const float SIGN_LIGHT_LEVEL = 0.7f;       // the light the sign casts on the do
 const float HINT_FIRST = 4.0f;             // "What's the TV saying?": seconds into the lobby before it first shows...
 const float HINT_REPEAT = 20.0f;           // ...and again this often, until the TV has been used
 
-// surgery blackout (blackout.h). times are in seconds after the wristband close-up ends
-const float BLACKOUT_ROOM_DIE = 0.6f;      // the room lights flicker and are dead by now
-const float BLACKOUT_FLASH_DIE = 1.6f;     // then the flashlight flickers and is dead by now
-const float BLACKOUT_MESSAGE_AT = 2.4f;    // "Oh No! I need some light." (the panel starts glowing here too)
+// surgery blackout, in seconds after the wristband close-up ends
+const float BLACKOUT_ROOM_DIE = 0.6f;      // the room lights have flickered out by now
+const float BLACKOUT_FLASH_DIE = 1.6f;     // the flashlight has flickered out by now
+const float BLACKOUT_MESSAGE_AT = 2.4f;    // "Oh No! I need some light." shows and the panel starts glowing
 const float BLACKOUT_LAMP_AT = 2.8f;       // the surgical lamp starts flickering and buzzing
 const float BLACKOUT_FLICKER_RATE = 14.0f; // how many times a second the dying lights flicker
 const float BLACKOUT_ROOM_OFF = 0.5f;      // how much of the time the room lights are off while they die (0..1)
 const float BLACKOUT_FLASH_OFF = 0.55f;    // same for the flashlight
 const float BLACKOUT_LAMP_RATE = 9.0f;     // how many times a second the surgical lamp flickers
-const float BLACKOUT_LAMP_ON = 0.45f;      // how much of the time it's on (0..1)
-const float BLACKOUT_LAMP_MIN = 0.6f;      // when it's on, its brightness is random between this and 1
-// the power coming back (the panel)
+const float BLACKOUT_LAMP_ON = 0.45f;      // how much of the time it's on while flickering (0..1)
+const float BLACKOUT_LAMP_MIN = 0.6f;      // its dimmest flicker; each one is random between this and 1
+// the power coming back
 const float BLACKOUT_PANEL_DELAY = 0.5f;   // seconds into the panel close-up before the power comes back
 const float BLACKOUT_RESTORE_TIME = 0.8f;  // the room lights flicker for this long before staying on
 const float BLACKOUT_RESTORE_OFF = 0.4f;   // how much of that time they're dim (0..1)
 const float BLACKOUT_RESTORE_DIM = 0.1f;   // how bright they are when dim
-// the panel used when there's no blackout
-const float PANEL_OFF_AT = 0.15f;          // seconds into its animation the lights go off...
-const float PANEL_ON_AT = 1.3f;            // ...and when they come back on
+// the panel when there's no blackout, in seconds into its animation
+const float PANEL_OFF_AT = 0.15f;          // the lights go off
+const float PANEL_ON_AT = 1.3f;            // the lights come back on
 // about 70% strength at the table, 1.8 units below the lamp (LearnOpenGL table, 32 units row)
 const float SPOT_LINEAR = 0.14f;
 const float SPOT_QUADRATIC = 0.07f;
@@ -312,10 +272,7 @@ const float FLASH_QUADRATIC = 0.032f;
 const float FOG_DENSITY = 0.10f;
 const glm::vec3 FOG_COLOR = glm::vec3(0.005f, 0.005f, 0.008f);   // almost black; also the background color
 
-
-// =====================================================================================
-//  9. SHADOWS (the spotlight only)
-// =====================================================================================
+// 9. Shadows (the spotlight only)
 const int   SHADOW_SIZE = 2048;           // shadow map width and height in pixels (bigger = sharper shadows)
 const int   SHADOW_UNIT = 10;             // texture unit for the shadow map. mesh.h uses units 0, 1, 2... for
                                           // each model's own textures, so a high unit is never overwritten
@@ -327,10 +284,7 @@ const float SHADOW_FAR = 8.0f;
 const float SHADOW_BIAS = 0.0005f;        // grows on surfaces at a steep angle to the light
 const float SHADOW_MIN_BIAS = 0.0001f;
 
-
-// =====================================================================================
-//  10. SCREEN EFFECTS (lighting.frag)
-// =====================================================================================
+// 10. Screen effects (lighting.frag)
 const float BASE_VIGNETTE = 0.3f;         // the screen edges are always a bit darker
 const float BASE_GRAIN = 0.015f;          // always a little film grain
 const float VIGNETTE_START = 0.35f;       // how far from the center (0..1) the edges start to darken
@@ -345,10 +299,7 @@ const float HIGHLIGHT_PULSE_MIN = 0.55f;  // the glow pulses between MIN - AMOUN
 const float HIGHLIGHT_PULSE_AMOUNT = 0.25f;
 const float HIGHLIGHT_PULSE_SPEED = 5.0f;
 
-
-// =====================================================================================
-//  11. HORROR MODE (H)
-// =====================================================================================
+// 11. Horror mode (H)
 const float HORROR_FADE_IN = 2.0f;        // seconds for the red and the darkness to creep in
 
 // whole-room flicker: hold a random brightness for a short random time
@@ -427,10 +378,7 @@ const float NERVOUS_BREATH_PERIOD = 4.0f;
 const float NERVOUS_SWAY = 0.006f;        // ...with a slight sway
 const float NERVOUS_SWAY_PERIOD = 8.0f;
 
-
-// =====================================================================================
-//  12. INTERACTIONS (E)
-// =====================================================================================
+// 12. Interactions (E)
 // defaults for every interactable (the scene files change them per object)
 const float INTERACT_DEFAULT_RANGE = 2.0f;       // max distance from the player to trigger
 const float INTERACT_DEFAULT_ANGLE = 30.0f;      // max angle (degrees) between where the player looks and the object
@@ -461,11 +409,11 @@ const float RATTLE_SPEED = 30.0f;
 
 // pickups (keys): rise a little while turning once
 const float PICKUP_RISE = 0.25f;
-// things that drop out (the torn note from the vending machine, the key from the drawer)
-const float DROP_AT = 0.4f;                   // part of the animation after which it falls out
+// things that drop out or get uncovered (the lobby note and key, the wristband)
+const float DROP_AT = 0.4f;                   // part of the animation after which it happens
 const float DROP_FALL_TIME = 0.45f;           // seconds to hit the floor
 const float DROP_LOOK_TIME = 0.6f;            // seconds for the camera to turn down to it
-// things lifted up to the camera (the wristband) get a soft light from the viewer while held
+// a soft light from the viewer so things held up to the camera can be read
 const glm::vec3 PICKUP_LIGHT_COLOR = glm::vec3(1.0f, 0.95f, 0.85f);
 const float PICKUP_LIGHT_STRENGTH = 1.2f;
 
@@ -503,12 +451,9 @@ const glm::vec3 ZOMBIE_LIGHT_OFFSET = glm::vec3(0.0f, 2.0f, 0.0f);   // red ligh
 const float ZOMBIE_LIGHT_FORWARD = 0.8f;      // ...and this far toward the camera
 const glm::vec3 ZOMBIE_LIGHT_COLOR = glm::vec3(1.0f, 0.1f, 0.06f);
 const float ZOMBIE_LIGHT_STRENGTH = 2.5f;
-const float ZOMBIE_MODEL_TURN = 270.0f;      // the zombie model faces +z, this turns it to face back at the camera
+const float ZOMBIE_MODEL_TURN = 270.0f;      // the zombie model faces +z, so this turns it toward the camera
 
-
-// =====================================================================================
-//  13. ON-SCREEN UI
-// =====================================================================================
+// 13. On-screen UI
 // the controls button (top-right corner)
 const float BUTTON_HEIGHT = 0.07f;        // part of the window height
 const float BUTTON_GAP = 0.2f;            // space around the button, times its height
@@ -530,24 +475,21 @@ const float GAME_OVER_DELAY = 1.0f;       // GAME OVER starts fading in this lon
 const float GAME_OVER_FADE = 1.5f;
 const float GAME_OVER_Y = -0.85f, GAME_OVER_H = 0.45f;
 
-
-// =====================================================================================
-//  14. SOUNDS (the ones not set per object in the scene files)
-// =====================================================================================
+// 14. Sounds (the ones not set per object in the scene files)
 const char* const SOUND_HORROR_ON     = "sounds/horror_on.wav";
 const char* const SOUND_DOOR_LOCKED   = "sounds/door_locked.wav";
-const char* const SOUND_PLAYER_HURT   = "sounds/player_hurt.wav";     // the specimen hits the player's face
-const char* const SOUND_ZOMBIE_ROAR   = "sounds/zombie_roar.wav";     // game over: the player has turned
+const char* const SOUND_PLAYER_HURT   = "sounds/player_hurt.wav";     // the specimen hits your face
+const char* const SOUND_ZOMBIE_ROAR   = "sounds/zombie_roar.wav";     // you've turned into the zombie
 const char* const SOUND_SIGN_FALL     = "sounds/sign_fall.wav";
-const char* const SOUND_POWER_DOWN    = "sounds/power_down.wav";      // surgery blackout: the room lights die
-const char* const SOUND_FLASH_DIE     = "sounds/flashlight_die.wav";  // then the flashlight loses power
-const char* const SOUND_POWER_UP      = "sounds/power_up.wav";        // the panel is flicked: the power comes back
-const char* const SOUND_LIGHTS_ON     = "sounds/lights_on.wav";       // ...and the room's lights flicker on
+const char* const SOUND_POWER_DOWN    = "sounds/power_down.wav";      // the room lights die
+const char* const SOUND_FLASH_DIE     = "sounds/flashlight_die.wav";  // the flashlight dies
+const char* const SOUND_POWER_UP      = "sounds/power_up.wav";        // the panel brings the power back
+const char* const SOUND_LIGHTS_ON     = "sounds/lights_on.wav";       // the room lights flicker on
 const char* const SOUND_FLASH_CLICK   = "sounds/flashlight_click.wav"; // F turns the flashlight on or off
-const char* const SOUND_DOOR_UNLOCK   = "sounds/door_unlock.wav";     // the key turns in the lock, before the door opens
+const char* const SOUND_DOOR_UNLOCK   = "sounds/door_unlock.wav";     // the key turns in the lock
 const char* const SOUND_FOOTSTEPS[4]  = { "sounds/footstep1.wav", "sounds/footstep2.wav", "sounds/footstep3.wav", "sounds/footstep4.wav" };
 // looping in the background
-const char* const SOUND_AMBIENCE[2]   = { "sounds/amb_lobby.wav", "sounds/amb_surgery.wav" };   // per scene
-const char* const SOUND_HORROR_LOOP   = "sounds/horror_creak.wav";    // objects creaking and squeaking while horror is on
-const char* const SOUND_GAMEOVER_LOOP = "sounds/gameover.wav";        // after GAME OVER: a creepy music box over a horror drone
+const char* const SOUND_AMBIENCE[2]   = { "sounds/amb_lobby.wav", "sounds/amb_surgery.wav" };   // lobby, surgery
+const char* const SOUND_HORROR_LOOP   = "sounds/horror_creak.wav";    // creaking while horror mode is on
+const char* const SOUND_GAMEOVER_LOOP = "sounds/gameover.wav";        // a creepy music box after GAME OVER
 const float SOUND_VOLUME = 0.8f;      // master volume of every sound, 0..1

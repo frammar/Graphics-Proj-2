@@ -3,7 +3,7 @@ in vec2 TexCoords;
 out vec4 FragColor;
 
 uniform sampler2D image;
-uniform float alpha;   // 1 = fully visible, fades to 0
+uniform float alpha;
 
 void main()
 {
