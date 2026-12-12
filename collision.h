@@ -96,7 +96,12 @@ void buildCollisionGrid(CollisionGrid& g, const Scene& scene)
     {
         const SceneObject& o = scene.objects[i];
         bool shown = o.model != nullptr && o.visible;
-        glm::mat4 M = shown ? makeModelMat(o) : glm::mat4(0.0f);
+
+        glm::mat4 M;
+        if (shown)
+            M = makeModelMat(o);
+        else
+            M = glm::mat4(0.0f);
 
 
         if (shown != g.objectShown[i] || M != g.objectMat[i])
