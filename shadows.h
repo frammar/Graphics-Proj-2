@@ -10,29 +10,20 @@
 #include "lights.h"
 #include "config.h"
 
-// Shadows for the spotlight (shadow mapping, LearnOpenGL "Advanced Lighting -> Shadows").
-// Pass 1: draw the scene from the lamp into a depth texture (the "shadow map"):
-//         for every direction it stores how far the closest surface is.
-// Pass 2: the normal drawing. lighting.frag checks if something closer to the lamp
-//         blocks each pixel; if so, that pixel gets no spotlight.
+// shadow mapping from LearnOpenGL (Advanced Lighting -> Shadows)
+unsigned int shadowFBO = 0;
+unsigned int shadowMap = 0;
+bool shadowsOn = START_SHADOWS_ON;
 
-// SHADOW_SIZE, SHADOW_UNIT and the lamp camera's settings: config.h, section 9
-
-unsigned int shadowFBO = 0;     // framebuffer we draw into during pass 1
-unsigned int shadowMap = 0;     // its depth texture
-bool shadowsOn = START_SHADOWS_ON;   // toggled with the O key
-
-// Create the depth texture and the framebuffer. Call once, before the main loop.
 void initShadowMap()
 {
     glGenTextures(1, &shadowMap);
     glBindTexture(GL_TEXTURE_2D, shadowMap);
-    // only depth values, no color
     glTexImage2D(GL_TEXTURE_2D, 0, GL_DEPTH_COMPONENT, SHADOW_SIZE, SHADOW_SIZE, 0,
                  GL_DEPTH_COMPONENT, GL_FLOAT, NULL);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
-    // outside the lamp's view, read depth 1.0 (as far as possible), so nothing there is in shadow
+    // outside the lamp's view counts as lit
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_BORDER);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_BORDER);
     float border[] = { 1.0f, 1.0f, 1.0f, 1.0f };
@@ -41,7 +32,7 @@ void initShadowMap()
     glGenFramebuffers(1, &shadowFBO);
     glBindFramebuffer(GL_FRAMEBUFFER, shadowFBO);
     glFramebufferTexture2D(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_TEXTURE_2D, shadowMap, 0);
-    // this framebuffer has no color image, so tell OpenGL not to draw or read colors
+    // depth only, no color
     glDrawBuffer(GL_NONE);
     glReadBuffer(GL_NONE);
     if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE)
@@ -49,25 +40,21 @@ void initShadowMap()
     glBindFramebuffer(GL_FRAMEBUFFER, 0);
 }
 
-// The lamp's "camera": projection * view, as if the spotlight were a camera looking along its beam.
 glm::mat4 spotLightSpace(const Scene& sc)
 {
     glm::vec3 pos = sc.spotLightPosition;
-    glm::vec3 dir = glm::normalize(sc.spotLightDirection + spotDirOffset);  // same direction setLights uses
+    glm::vec3 dir = glm::normalize(sc.spotLightDirection + spotDirOffset);   // same direction as in setLights
 
-    // lookAt breaks if "up" points the same way as the view direction. Our lamp points straight down,
-    // so then use the z axis as "up" instead.
     glm::vec3 up = glm::vec3(0.0f, 1.0f, 0.0f);
+    // lookAt breaks if up is parallel to dir, and the lamp points straight down
     if (std::abs(dir.y) > 0.99f)
         up = glm::vec3(0.0f, 0.0f, 1.0f);
 
-    // a bit wider than the spotlight's outer cone
     glm::mat4 projection = glm::perspective(glm::radians(SHADOW_FOV_DEG), 1.0f, SHADOW_NEAR, SHADOW_FAR);
     glm::mat4 view = glm::lookAt(pos, pos + dir, up);
     return projection * view;
 }
 
-// Start pass 1: draw into the shadow map instead of the window.
 void beginShadowPass(Shader& shadowShader, const glm::mat4& lightSpace)
 {
     glViewport(0, 0, SHADOW_SIZE, SHADOW_SIZE);
@@ -77,14 +64,12 @@ void beginShadowPass(Shader& shadowShader, const glm::mat4& lightSpace)
     shadowShader.setMat4("lightSpaceMatrix", lightSpace);
 }
 
-// End pass 1: draw to the window again, at the window's size.
 void endShadowPass(int windowWidth, int windowHeight)
 {
     glBindFramebuffer(GL_FRAMEBUFFER, 0);
     glViewport(0, 0, windowWidth, windowHeight);
 }
 
-// Give the lighting shader the shadow map and the lamp's matrix (call after setLights).
 void useShadowMap(Shader& s, const glm::mat4& lightSpace)
 {
     glActiveTexture(GL_TEXTURE0 + SHADOW_UNIT);
