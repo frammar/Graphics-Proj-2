@@ -1,11 +1,10 @@
 #version 430 core
-// On-screen message: a textured square placed straight in screen coordinates (-1..1).
-layout (location = 0) in vec4 vertex;   // xy = corner of a 1 x 1 square, zw = texture coordinates
+layout (location = 0) in vec4 vertex;   // xy = corner, zw = texture coords
 
 out vec2 TexCoords;
 
-uniform vec2 offset;   // bottom-left corner on the screen
-uniform vec2 size;     // width and height on the screen
+uniform vec2 offset;
+uniform vec2 size;
 
 void main()
 {

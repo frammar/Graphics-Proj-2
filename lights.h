@@ -13,13 +13,13 @@
 
 // colors, strengths, angles and fall-offs of every light: config.h, section 8
 
-// ---- set by the light keys (main.cpp key_callback) ----
+// set by the light keys (main.cpp key_callback)
 bool lampsOn = START_LAMPS_ON;                             // L: wall lamps on/off
 float lightLevel = START_LIGHT_LEVEL;                      // [ and ]: wall lamp brightness
 int spotColorIndex = START_SPOT_COLOR;                     // K: which spotlight color
 bool flashlightOn = START_FLASHLIGHT_ON;                   // F: the player's flashlight on/off
 
-// ---- set by the horror effect (horror.h); these neutral values mean "no effect" ----
+// set by the horror effect (horror.h); these neutral values mean "no effect"
 float flicker = 1.0f;                                      // multiplies every lamp and glow (flickering)
 glm::vec3 colorShift = glm::vec3(1.0f);                    // multiplies every lamp's color (turns red) 
 float extraFog = 0.0f;                                     // added to fogDensity (darkness closes in)
